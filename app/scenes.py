@@ -471,6 +471,37 @@ def airport(c, t, d, logos):
 
 # ---- small things ---------------------------------------------------------------------------------
 
+def _stamp(at, now):
+    """"7 AM", "7:30 PM", and with the day when it isn't today: "Tue 7 AM"."""
+    lt = time.localtime(at)
+    text = time.strftime("%I:%M %p", lt).lstrip("0").replace(":00", "")
+    return text if time.localtime(now)[:3] == lt[:3] else time.strftime("%a ", lt) + text
+
+
+def alert(c, t, d, logos):
+    """A watch or a warning from the National Weather Service. Red for a warning, which is happening or about to, amber for a watch, which may."""
+    now, warning = d.get("now") or time.time(), d.get("kind") == "Warning"
+    color = RED if warning else AMBER
+    c.moving = warning
+    if warning and t < 6:
+        c.frame(color if blink(t, 0.5) else FAINT, 2)
+    c.inset = 3 if warning and t < 6 else 0
+    label = d.get("kind", "").upper()
+    c.d.rectangle((2, 1, 2 + width(label, SMALL) + 4, 12), fill=color)
+    c.text(4, 10, label, SMALL, (0, 0, 0))
+    name, room = d.get("name") or d.get("event") or "", W - 6
+    one = next((n for n in (LARGE, BIG, MEDIUM, SEMI) if width(name, n) <= room), None)
+    if one:
+        c.text(3, 34, name, one, WHITE)
+    else:
+        for i, line in enumerate(wrap(name, SEMI, room, 2)):
+            c.text(3, 25 + i * 11, line, SEMI, WHITE)
+    starts, until = d.get("starts"), d.get("until")
+    when = f"Starts {_stamp(starts, now)}" if starts and starts > now else f"Until {_stamp(until, now)}" if until else ""
+    c.text(3, 48, when, SMALL, color, room=room)
+    c.scroll(3, 59, room, d.get("area") or d.get("office") or "", SMALL_LIGHT, SOFT, t)
+
+
 def doorbell(c, t, d, logos):
     c.moving = t < 5
     swing = round(math.sin(t * 18) * 3 * max(0, 1 - t / 5))
@@ -850,7 +881,7 @@ def setup(c, t, d, logos):
         c.text(68, y, line, name, color, room=60)
 
 
-ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, santa, home, setup)}
+ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, alert, santa, home, setup)}
 
 
 def draw(name, c, t, d, logos):

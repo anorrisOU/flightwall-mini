@@ -41,6 +41,7 @@ In turn, in the order you drag them into, each for as long as you like:
 | Now playing | Plex with Tautulli |
 | Arrivals at home: new and coming shows and movies | a media library manager, see [the setup](docs/setup.md#connect-your-apps) |
 | Clock and weather | Home Assistant, for the weather |
+| Watches and warnings: flood, tornado, winter storm and the like, from the National Weather Service for your latitude and longitude. A new one jumps the line, warnings come back every 90 seconds, watches take their turn | nothing |
 | Santa, on Christmas Eve: where he is and when he is at your house | nothing |
 
 And news that jumps the line: a plane comes over, a rare or military plane, somebody you know flies by, somebody pressed play,

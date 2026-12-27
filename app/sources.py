@@ -10,7 +10,7 @@ import time
 
 import aiohttp
 
-from . import planes
+from . import alerts, planes
 from .airport import Airport
 from .cards import cards
 from .geo import bearing, flown, miles, on_the_way
@@ -31,6 +31,8 @@ class State:
         self.people = []        # followed flights
         self.airport = {}       # its board: "in" and "out"
         self.weather = {}
+        self.watches = []       # watches and warnings in force here, as the National Weather Service last said, and when
+        self.watches_at = 0
         self.tv = False         # the living room TV is playing
         self.health = {}        # source -> {ok, at, note}
         self.alerts = []        # news: (scene, data, seconds, at), newest last
@@ -102,6 +104,7 @@ class Sources:
         self.rang = None
         self.told = {}           # what we already made an alert for
         self.over = None         # planes over the house at the last look
+        self.warned = None       # watches and warnings at the last look; None = first look, nothing is news yet
         self.here = {}           # app -> what had arrived at the last look
         self.library = []
         self.radar_line, self.radar_last = asyncio.Lock(), 0
@@ -119,7 +122,7 @@ class Sources:
     async def start(self):
         self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15), headers={"User-Agent": "led-wall/1.0"})
         self.jobs = [("planes", self.sky, 12), ("plex", self.plex, 5), ("titles", self.title_logos, 3600), ("board", self.arrivals, 60),
-                ("home", self.house, 3), ("weather", self.sky_report, 300), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
+                ("home", self.house, 3), ("weather", self.sky_report, 300), ("watches", self.watches, 120), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
                      ("radar", self.airport.radar, 15), ("timetable", self.airport.timetable, 60)]
         return [asyncio.create_task(self.keep_doing(*j)) for j in self.jobs]
 
@@ -170,7 +173,7 @@ class Sources:
         what is there already isn't news."""
         self.state.planes = []
         self.state.on.clear()
-        self.over = self.playing = self.rang = self.stories.before = None
+        self.over = self.playing = self.rang = self.warned = self.stories.before = None
         self.airport.craft = {}
 
     @staticmethod
@@ -553,6 +556,19 @@ class Sources:
         with open(os.path.join(self.data, "weather.json"), "w") as f:
             json.dump(self.state.weather, f)
         return f"{temp} degrees, {w['state']}"
+
+    async def watches(self):
+        """Watches and warnings for the house. No key and no account: the service only wants to know who asks."""
+        now = time.time()
+        found = alerts.parse(await self.get(alerts.url(self.cfg["lat"], self.cfg["lon"]), headers=alerts.HEADERS), now)
+        self.state.watches, self.state.watches_at = found, now
+        ids = {a["id"] for a in found}
+        if self.warned is not None and self.settings["show"]["alert"]:
+            for a in alerts.in_force(found, now):
+                if a["id"] not in self.warned:
+                    self.state.alert("alert", a, 15)        # news once, then it has its turns
+        self.warned = ids
+        return f"{len(found)} in force" if found else "nothing in force"
 
 
 def plain(title):
