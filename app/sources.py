@@ -557,10 +557,40 @@ class Sources:
             json.dump(self.state.weather, f)
         return f"{temp} degrees, {w['state']}"
 
+    async def nearby(self, found):
+        """Of the areas an alert is for, keep our own zone and those that border it. A watch for half of New England says little on a small wall.
+        A zone's outline never changes, so each is fetched once and kept in zones.json."""
+        point = [round(float(self.cfg["lat"]), 4), round(float(self.cfg["lon"]), 4)]
+        book = self.read("zones.json", {})
+        book.setdefault("zones", {})
+        changed = False
+        if book.get("point") != point or not book.get("mine"):         # the wall may have moved
+            changed = True
+            got = await self.get(f"{alerts.POINTS}/{point[0]},{point[1]}", headers=alerts.HEADERS)
+            book.update(point=point, mine=got["properties"]["forecastZone"].rsplit("/", 1)[-1])
+        wanted = list(dict.fromkeys([book["mine"]] + [z for a in found for z in a["zones"]]))
+        for z in [z for z in wanted if z not in book["zones"]][:40]:
+            try:
+                book["zones"][z] = alerts.outline(await self.get(f"{alerts.ZONES}/{z}", headers=alerts.HEADERS))
+            except aiohttp.ClientResponseError as e:
+                if e.status != 404:
+                    continue
+                book["zones"][z] = {"name": "", "edge": []}      # there is no such zone: not a neighbour, and no use asking again
+            changed = True
+        if changed:
+            with open(os.path.join(self.data, "zones.json"), "w") as f:
+                json.dump(book, f)
+        for a in found:
+            a["area"] = alerts.near(a, book["mine"], book["zones"]) or a["area"]
+
     async def watches(self):
         """Watches and warnings for the house. No key and no account: the service only wants to know who asks."""
         now = time.time()
         found = alerts.parse(await self.get(alerts.url(self.cfg["lat"], self.cfg["lon"]), headers=alerts.HEADERS), now)
+        try:
+            await self.nearby(found)
+        except Exception as e:
+            self.state.health["watches"] = {"ok": True, "at": now, "note": f"whole areas ({type(e).__name__})"}      # the alerts are fine; only the short list of areas has to wait
         self.state.watches, self.state.watches_at = found, now
         ids = {a["id"] for a in found}
         if self.warned is not None and self.settings["show"]["alert"]:

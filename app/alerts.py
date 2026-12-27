@@ -5,6 +5,8 @@ import re
 from . import times
 
 URL = "https://api.weather.gov/alerts/active"
+POINTS = "https://api.weather.gov/points"
+ZONES = "https://api.weather.gov/zones/forecast"
 HEADERS = {"User-Agent": "led-wall/1.0 (flightwall-mini)", "Accept": "application/geo+json"}
 KINDS = ["Warning", "Watch"]            # most urgent first. Advisories and statements are not worth the wall
 LEVELS = ["Extreme", "Severe", "Moderate", "Minor"]
@@ -36,7 +38,7 @@ def parse(data, now):
         entry = {"id": id, "event": event, "name": name, "kind": kind, "level": p.get("severity") or "Unknown",
                  "starts": stamp(p.get("onset")),                       # a watch can begin days from now
                  "until": stamp(p.get("ends")) or expires,              # when the weather is over; `expires` is when this message is, and may come first
-                 "expires": expires, "area": p.get("areaDesc") or "", "office": p.get("senderName") or "", "sent": stamp(p.get("sent")) or 0}
+                 "expires": expires, "area": p.get("areaDesc") or "", "zones": [str(z).rsplit("/", 1)[-1] for z in p.get("affectedZones") or []], "office": p.get("senderName") or "", "sent": stamp(p.get("sent")) or 0}
         if id not in found or entry["sent"] >= found[id]["sent"]:       # an update replaces what it updates
             found[id] = entry
     return list(found.values())
@@ -48,3 +50,23 @@ def in_force(found, now):
         level = LEVELS.index(a["level"]) if a["level"] in LEVELS else len(LEVELS)
         return KINDS.index(a["kind"]), level, bool(a["starts"] and a["starts"] > now), a["until"]
     return sorted((a for a in found if a["expires"] > now), key=urgency)
+
+
+def outline(zone):
+    """What we keep of a zone, from its page at the service: its name and the points along its edge, rounded to about 100 metres.
+    Two zones that border each other have points in common, and that is how we tell who the neighbours are."""
+    g = (zone or {}).get("geometry") or {}
+    polygons = g.get("coordinates") or []
+    rings = polygons if g.get("type") == "Polygon" else [r for poly in polygons for r in poly]
+    return {"name": ((zone or {}).get("properties") or {}).get("name") or "", "edge": sorted({(round(x, 3), round(y, 3)) for r in rings for x, y in r})}
+
+
+def near(a, mine, book):
+    """An alert's areas cut down to the zone the house is in and the zones next to it, with the house's own first.
+    `book` has the outline of every zone we know. Nothing when we can't tell yet (we don't know the zone, or an outline is missing): then the whole list stays."""
+    zones = a.get("zones") or []
+    if mine not in zones or any(z not in book for z in zones):
+        return None
+    here = {tuple(p) for p in book[mine]["edge"]}
+    names = [book[mine]["name"]] + [book[z]["name"] for z in zones if z != mine and here & {tuple(p) for p in book[z]["edge"]}]
+    return "; ".join(n for n in names if n) or None

@@ -1,0 +1,56 @@
+{
+ "_note": "One real Flood Watch that covers 34 zones, trimmed. Recorded 2026-12-26.",
+ "features": [
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.f732dfc2a37b4951465ae51a177579aa9d714cec.002.1",
+    "areaDesc": "Hartford; Tolland; Windham; Western Franklin; Eastern Franklin; Northern Worcester; Central Middlesex County; Western Essex; Eastern Essex; Western Hampshire; Western Hampden; Eastern Hampshire; Eastern Hampden; Southern Worcester; Western Norfolk; Southeast Middlesex; Suffolk; Eastern Norfolk; Northern Bristol; Western Plymouth; Eastern Plymouth; Southern Bristol; Southern Plymouth; Barnstable; Dukes; Nantucket; Northwest Middlesex County; Northwest Providence; Southeast Providence; Western Kent; Eastern Kent; Washington; Newport; Block Island",
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/CTZ002",
+     "https://api.weather.gov/zones/forecast/CTZ003",
+     "https://api.weather.gov/zones/forecast/CTZ004",
+     "https://api.weather.gov/zones/forecast/MAZ002",
+     "https://api.weather.gov/zones/forecast/MAZ003",
+     "https://api.weather.gov/zones/forecast/MAZ004",
+     "https://api.weather.gov/zones/forecast/MAZ005",
+     "https://api.weather.gov/zones/forecast/MAZ006",
+     "https://api.weather.gov/zones/forecast/MAZ007",
+     "https://api.weather.gov/zones/forecast/MAZ008",
+     "https://api.weather.gov/zones/forecast/MAZ009",
+     "https://api.weather.gov/zones/forecast/MAZ010",
+     "https://api.weather.gov/zones/forecast/MAZ011",
+     "https://api.weather.gov/zones/forecast/MAZ012",
+     "https://api.weather.gov/zones/forecast/MAZ013",
+     "https://api.weather.gov/zones/forecast/MAZ014",
+     "https://api.weather.gov/zones/forecast/MAZ015",
+     "https://api.weather.gov/zones/forecast/MAZ016",
+     "https://api.weather.gov/zones/forecast/MAZ017",
+     "https://api.weather.gov/zones/forecast/MAZ018",
+     "https://api.weather.gov/zones/forecast/MAZ019",
+     "https://api.weather.gov/zones/forecast/MAZ020",
+     "https://api.weather.gov/zones/forecast/MAZ021",
+     "https://api.weather.gov/zones/forecast/MAZ022",
+     "https://api.weather.gov/zones/forecast/MAZ023",
+     "https://api.weather.gov/zones/forecast/MAZ024",
+     "https://api.weather.gov/zones/forecast/MAZ026",
+     "https://api.weather.gov/zones/forecast/RIZ001",
+     "https://api.weather.gov/zones/forecast/RIZ002",
+     "https://api.weather.gov/zones/forecast/RIZ003",
+     "https://api.weather.gov/zones/forecast/RIZ004",
+     "https://api.weather.gov/zones/forecast/RIZ006",
+     "https://api.weather.gov/zones/forecast/RIZ007",
+     "https://api.weather.gov/zones/forecast/RIZ008"
+    ],
+    "sent": "2026-12-26T19:54:00-05:00",
+    "onset": "2026-12-28T07:00:00-05:00",
+    "expires": "2026-12-27T09:00:00-05:00",
+    "ends": "2026-12-29T07:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "severity": "Severe",
+    "event": "Flood Watch",
+    "senderName": "NWS Boston/Norton MA"
+   }
+  }
+ ]
+}

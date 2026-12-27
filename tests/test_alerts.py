@@ -5,6 +5,7 @@ Three kinds of test, from small to large:
   Drawing  - the screen, checked by what it says and what colour it is.
   OnTheWall - the real server logic: when an alert is news, when it gets its turn, what happens when we stop hearing."""
 import asyncio, copy, json, os, tempfile, time, unittest
+import aiohttp
 from app import alerts, samples, scenes
 from app.draw import RED, AMBER, Canvas
 from app.logos import Logos
@@ -120,7 +121,7 @@ class Drawing(unittest.TestCase):
             c, _ = self.draw(d); self.assertTrue(c.img.getbbox(), d)
 
 
-class OnTheWall(unittest.TestCase):
+class WallCase(unittest.TestCase):
     """The server with a made-up clock. `go(n)` lets n seconds go by and tells which screens came up."""
     def setUp(self):
         os.environ["TZ"] = "America/New_York"; time.tzset()
@@ -135,6 +136,8 @@ class OnTheWall(unittest.TestCase):
         w.src.get = get
         return asyncio.run(w.src.watches())
 
+
+class OnTheWall(WallCase):
     def test_a_watch_takes_its_turn_in_the_round(self):
         with tempfile.TemporaryDirectory() as d:
             w, go = self.wall(d, order=["alert", "home"], stay=10, show={"airport": False})
@@ -195,6 +198,93 @@ class OnTheWall(unittest.TestCase):
 
     def test_the_page_can_show_an_example_of_each(self):
         self.assertEqual([d["name"] for _, d in samples.make("alert")], ["Flood", "Tornado", "Severe Thunderstorm", "Winter Storm"])
+
+
+ZONES = json.load(open(os.path.join(HERE, "fixtures", "nws_zones.json")))["zones"]
+WIDE = json.load(open(os.path.join(HERE, "fixtures", "nws_flood_watch_wide.json")))      # a flood watch for 34 zones in three states
+
+
+class Nearby(unittest.TestCase):
+    """The house is in Southern Bristol, Massachusetts (zone MAZ020). The recorded zones are it, the four that touch it, and two that don't."""
+    def book(self, *ids):
+        return {z: alerts.outline(ZONES[z]) for z in ids or ZONES}
+
+    def alert(self, *ids):
+        return {"zones": list(ids)}
+
+    def test_what_we_keep_of_a_zone(self):
+        o = alerts.outline(ZONES["MAZ020"])
+        self.assertEqual(o["name"], "Southern Bristol"); self.assertGreater(len(o["edge"]), 100)
+        self.assertEqual(alerts.outline({"geometry": {"type": "Polygon", "coordinates": [[[1.00049, 2.0], [1.0, 2.0004]]]}})["edge"], [(1.0, 2.0), (1.0, 2.0)][:1])      # rounded, and each point once
+        self.assertEqual(alerts.outline(None), {"name": "", "edge": []})
+
+    def test_our_zone_and_the_ones_that_touch_it_and_no_others(self):
+        # Hartford and Western Kent are in the alert too, but they don't touch us
+        a = self.alert("CTZ002", "MAZ017", "RIZ003", "MAZ018", "MAZ020", "MAZ021", "RIZ007")
+        self.assertEqual(alerts.near(a, "MAZ020", self.book()), "Southern Bristol; Northern Bristol; Western Plymouth; Southern Plymouth; Newport")
+
+    def test_a_watch_that_covers_only_our_zone_says_just_that(self):
+        self.assertEqual(alerts.near(self.alert("MAZ020"), "MAZ020", self.book()), "Southern Bristol")
+
+    def test_when_we_cannot_tell_the_whole_list_stays(self):
+        book = self.book()
+        self.assertIsNone(alerts.near(self.alert("MAZ017", "MAZ018"), "MAZ020", book))                  # an alert that isn't for our zone at all
+        self.assertIsNone(alerts.near(self.alert("MAZ020", "MAZ999"), "MAZ020", book))                 # an outline we haven't got yet
+        self.assertIsNone(alerts.near({}, "MAZ020", book)); self.assertIsNone(alerts.near(self.alert("MAZ020"), "MAZ020", {}))
+        self.assertIsNone(alerts.near(self.alert("MAZ020"), "MAZ020", {"MAZ020": {"name": "", "edge": []}}))      # a zone without a name says nothing
+
+    def test_real_alert_lists_its_zones(self):
+        found = alerts.parse(WIDE, at("2026-12-26 20:30"))
+        self.assertEqual((len(found), len(found[0]["zones"]), found[0]["zones"][:2]), (1, 34, ["CTZ002", "CTZ003"]))
+
+
+class Cache(WallCase):
+    """The wall's own side: asking the service once, keeping the answers, and carrying on when it can't."""
+    def hear(self, w, answer, **fail):
+        """Like before, but also answers the questions about zones: 404 for any zone we haven't recorded."""
+        self.asked = getattr(self, "asked", [])
+        async def get(url, **kw):
+            self.asked.append(url)
+            if "/points/" in url:
+                if fail.get("points"): raise aiohttp.ClientResponseError(None, (), status=503)
+                return {"properties": {"forecastZone": "https://api.weather.gov/zones/forecast/MAZ020"}}
+            if "/zones/forecast/" in url:
+                z = url.rsplit("/", 1)[1]
+                if z in fail.get("down", ()): raise aiohttp.ClientResponseError(None, (), status=503)
+                if z not in ZONES: raise aiohttp.ClientResponseError(None, (), status=404)
+                return ZONES[z]
+            return answer
+        w.src.get = get
+        return asyncio.run(w.src.watches())
+
+    def test_the_wall_shows_only_the_home_zone_and_its_neighbours(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d); self.hear(w, WIDE)
+            self.assertEqual(w.state.watches[0]["area"], "Southern Bristol; Northern Bristol; Western Plymouth; Southern Plymouth; Newport")
+
+    def test_each_zone_is_asked_only_once_even_after_a_restart(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d); self.asked = []; self.hear(w, WIDE)
+            first = len(self.asked); self.assertEqual(first, 1 + 1 + 34)       # the alerts, the point, and each of the 34 zones once (ours is one of them)
+            self.asked.clear(); self.hear(w, WIDE); self.assertEqual(self.asked, [self.asked[0]]); self.assertIn("/alerts/active", self.asked[0])
+            w2, _ = self.wall(d); self.asked.clear(); self.hear(w2, WIDE)           # a new server reads zones.json
+            self.assertEqual(len(self.asked), 1); self.assertIn("Northern Bristol", w2.state.watches[0]["area"])
+
+    def test_if_the_wall_moves_it_asks_again_where_it_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d); self.asked = []; self.hear(w, WIDE)
+            w.src.cfg["lat"] = 41.9; self.asked.clear(); self.hear(w, WIDE)
+            self.assertTrue(any("/points/41.9" in u for u in self.asked))
+
+    def test_when_the_zone_service_is_down_the_alert_still_shows_with_all_its_areas(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d)
+            self.hear(w, WIDE, points=True)
+            self.assertEqual(len(w.state.watches), 1); self.assertTrue(w.state.watches[0]["area"].startswith("Hartford; Tolland"))
+            self.assertIn("whole areas", w.src.state.health["watches"]["note"])
+            self.hear(w, WIDE, down=("MAZ017",))                                   # one outline missing: still the whole list, and it tries again
+            self.assertTrue(w.state.watches[0]["area"].startswith("Hartford; Tolland"))
+            self.hear(w, WIDE); self.assertTrue(w.state.watches[0]["area"].startswith("Southern Bristol; "))
 
 
 if __name__ == "__main__":
