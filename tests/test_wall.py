@@ -262,7 +262,7 @@ class AtTheAirport(unittest.TestCase):
 
 class InTurn(unittest.TestCase):
     def test_order(self):
-        self.assertEqual(order(["home", "nope", "board", "home"]), ["santa", "home", "board", "overhead", "airport", "playing", "tracked", "pickup"]); self.assertEqual(order("x"), TURNS)
+        self.assertEqual(order(["home", "nope", "board", "home"]), ["santa", "alert", "home", "board", "overhead", "airport", "playing", "tracked", "pickup"]); self.assertEqual(order("x"), TURNS)
 
     def test_the_line_goes_round_and_nobody_waits_twice(self):
         have = {"overhead": "abc", "home": "h", "playing": "1234"}
@@ -298,7 +298,7 @@ class InTurn(unittest.TestCase):
             w, go = self.wall(d, order=["home", "overhead"], stay=20, show={"airport": False})
             plane = lambda h: {"hex": h, "miles": 2, "bearing": 10, "type_name": "Boeing"}
             w.state.planes = [plane("a"), plane("b")]
-            self.assertEqual(w.settings["order"][:4], ["santa", "home", "overhead", "airport"]); self.assertEqual(w.round(), 60)
+            self.assertEqual(w.settings["order"][:4], ["santa", "alert", "home", "overhead"]); self.assertEqual(w.round(), 60)
             self.assertEqual(go(28), [("home", "", "l", 20), ("overhead", "a", "l", 8)])
             w.state.alert("started", {"who": "Ann", "title": "Dune"}, 9); w.state.alert("doorbell", {}, 12); began = w.now.began
             self.assertEqual(go(21 + 12 + 5), [("doorbell", "", "n", 12), ("started", "", "n", 9), ("overhead", "a", "l", 12), ("overhead", "b", "l", 5)])

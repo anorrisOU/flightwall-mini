@@ -1,0 +1,100 @@
+{
+ "_note": "Recorded from https://api.weather.gov/alerts/active on 2026-12-26 and trimmed to the fields the wall reads (no geometry, description or instructions).",
+ "features": [
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.f732dfc2a37b4951465ae51a177579aa9d714cec.001.1",
+    "areaDesc": "Bristol",
+    "sent": "2026-12-26T19:54:00-05:00",
+    "effective": "2026-12-26T19:54:00-05:00",
+    "onset": "2026-12-28T06:00:00-05:00",
+    "expires": "2026-12-27T09:00:00-05:00",
+    "ends": "2026-12-29T07:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "severity": "Severe",
+    "certainty": "Possible",
+    "urgency": "Future",
+    "event": "Flood Watch",
+    "senderName": "NWS Boston/Norton MA",
+    "headline": "Flood Watch issued December 26 at 7:54PM EST until December 29 at 7:00AM EST by NWS Boston/Norton MA"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.b5745a9304c2bdd3c49151b5e52b6d99cf45b911.002.1",
+    "areaDesc": "Lassen Volcanic National Park; Sierra Nevada of Tehama-Butte-Plumas Counties Above 3000 ft; Sierra Nevada of Yuba-Sierra-Nevada-Placer Counties Between 3000-5000 ft Including Interstate 80; Sierra Nevada of Sierra-Nevada-Placer Counties Above 5000 ft Including Interstate 80; Sierra Nevada of El Dorado and Amador Counties Between 3000-5000 ft Including Highway 50; Sierra Nevada of El Dorado-Amador-Northern Alpine Counties Above 5000 ft Including Highway 50; Sierra Nevada of Calaveras and Tuolumne Counties Between 3000-5000 ft; Sierra Nevada of Calaveras-Tuolumne-Southern Alpine Counties Above 5000 ft",
+    "sent": "2026-12-26T16:06:00-08:00",
+    "effective": "2026-12-26T16:06:00-08:00",
+    "onset": "2026-12-26T16:06:00-08:00",
+    "expires": "2026-12-26T22:00:00-08:00",
+    "ends": "2026-12-26T22:00:00-08:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Winter Storm Warning",
+    "senderName": "NWS Sacramento CA",
+    "headline": "Winter Storm Warning issued December 26 at 4:06PM PST until December 26 at 10:00PM PST by NWS Sacramento CA"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.e4df98b1bb00d89c7fc4d8232cd9c513aad48ea8.001.1",
+    "areaDesc": "Leon, FL; Liberty, FL; Wakulla, FL",
+    "sent": "2026-12-26T20:08:00-05:00",
+    "effective": "2026-12-26T20:08:00-05:00",
+    "onset": "2026-12-26T20:08:00-05:00",
+    "expires": "2026-12-27T11:00:00-05:00",
+    "ends": "2026-12-30T01:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "severity": "Severe",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Flood Warning",
+    "senderName": "NWS Tallahassee FL",
+    "headline": "Flood Warning issued December 26 at 8:08PM EST until December 30 at 1:00AM EST by NWS Tallahassee FL"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.401f92658af1470e9c652e2fb8d79c7a34fea8c3.001.1",
+    "areaDesc": "Lanai Mauka; Maui Windward West; Maui Leeward West; Kohala; Big Island Interior; Lanai Windward; Lanai Leeward; Lanai South; Maui Central Valley South; Big Island Southeast; Big Island North",
+    "sent": "2026-12-26T14:12:00-10:00",
+    "effective": "2026-12-26T14:12:00-10:00",
+    "onset": "2026-12-27T06:00:00-10:00",
+    "expires": "2026-12-27T03:15:00-10:00",
+    "ends": "2026-12-27T18:00:00-10:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "severity": "Moderate",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Wind Advisory",
+    "senderName": "NWS Honolulu HI",
+    "headline": "Wind Advisory issued December 26 at 2:12PM HST until December 27 at 6:00PM HST by NWS Honolulu HI"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.b42daacc2e1c1233a0d814fc97363902d2b94470.001.1",
+    "areaDesc": "Caddo; Bossier; Webster; Bienville",
+    "sent": "2026-12-26T19:03:00-06:00",
+    "effective": "2026-12-26T19:03:00-06:00",
+    "onset": "2026-12-26T19:03:00-06:00",
+    "expires": "2026-12-26T19:30:00-06:00",
+    "ends": null,
+    "status": "Actual",
+    "messageType": "Alert",
+    "severity": "Moderate",
+    "certainty": "Observed",
+    "urgency": "Expected",
+    "event": "Special Weather Statement",
+    "senderName": "NWS Shreveport LA",
+    "headline": "Special Weather Statement issued December 26 at 7:03PM CST by NWS Shreveport LA"
+   }
+  }
+ ]
+}

@@ -224,6 +224,7 @@ const apps=()=>st.stories==="off"?"Plex":"Plex or Stories";
 const counts=(...l)=>l.filter(([n])=>n).map(([n,...w])=>w.length>1?many(n,...w):`${n} ${w[0]}`).join(", ");
 const TURNS={
   santa:["Santa",()=>st.santa||"Back next Christmas"],
+  alert:["Watches and warnings",()=>live("alert")?many(live("alert"),"alert")+" in force here":"None in force. Warnings jump in every 90 seconds"],
   overhead:["Planes overhead",()=>live("overhead")?many(live("overhead"),"plane")+" over the house now":"None right now"],
   airport:["Airport board",()=>`Arrivals and departures at ${st.airport.code}`],
   playing:["Now playing",()=>live("playing")?many(live("playing"),"person","people")+" on "+apps():"Nobody is on "+apps()],
@@ -326,6 +327,7 @@ const LINKS=[
   {k:"stories",name:"Stories",of:["stories","books"],what:"Who is listening or reading, and new books",need:()=>st.stories,url:"/api/stories",hint:"stories_…",
     steps:()=>steps("In Stories, open <b>Your account</b>, then <b>API keys</b>.","Make a new key with <b>Everything you may do</b>. Only an admin's key with that level may see who is listening. The wall just looks.","Paste it here.")},
   {k:"arr",name:"Sonarr and Radarr",of:["board","titles"],what:"New shows and movies, and their logos"},
+  {k:"nws",name:"Weather alerts",of:["watches"],what:"Watches and warnings from the National Weather Service. No account needed"},
   {k:"ha",name:"Home Assistant",of:["home","weather"],what:"Doorbell, living room TV and weather"},
   {k:"flighty",name:"Flighty",what:"Your flights and those of friends",say:()=>{const f=st.flighty;if(!f)return["off","Not set up"];const n=f.flights[0];
     if(Date.now()/1000-f.at>3600)return["bad","Mac not answering",`Last news ${new Date(f.at*1000).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})}`];

@@ -59,6 +59,13 @@ def make(name, titles=(), books=(), code="BOS"):
                                                               row("Baltimore", "WN3599", "5:50P", "DELAYED", gate="GATE 4"), row("Tampa", "MX139", "7:12P", "ON TIME", gate="GATE 5")]})]
     if name == "doorbell":
         return [("doorbell", {})]
+    if name == "alert":
+        w = lambda event, level, until, area, **k: ("alert", {"now": now, "id": event.lower().replace(" ", "-"), "event": event, "name": event.rpartition(" ")[0], "kind": event.rpartition(" ")[2], "level": level,
+                                                               "starts": None, "until": now + until, "expires": now + until, "area": area, "office": "NWS Boston/Norton MA", **k})
+        return [w("Flood Watch", "Severe", 3 * 86400, "Hartford; Tolland; Windham; Suffolk; Eastern Norfolk; Northern Bristol", starts=now + 30 * 3600),
+                w("Tornado Warning", "Extreme", 2400, "Middlesex; Western Essex"),
+                w("Severe Thunderstorm Warning", "Severe", 3000, "Suffolk; Eastern Norfolk"),
+                w("Winter Storm Watch", "Severe", 2 * 86400, "Northern Worcester; Western Hampshire", starts=now + 20 * 3600)]
     if name == "santa":
         base = {"now": now, "leaves": now - 40000, "comes": now + 22800, "been": False, "here": False, "part": 0.5, "gifts": 2481339204, "miles": 6812}
         stop = lambda city: ("santa", {**base, "phase": "there", "at": {"city": city}, "view": "city"})
@@ -71,4 +78,4 @@ def make(name, titles=(), books=(), code="BOS"):
     return []
 
 
-NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "santa", "home", "setup"]
+NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "alert", "santa", "home", "setup"]

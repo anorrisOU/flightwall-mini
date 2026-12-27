@@ -15,7 +15,7 @@ from dataclasses import replace
 from aiohttp import WSMsgType, web
 from PIL import Image
 
-from . import airport, feed, samples, santa, scenes
+from . import airport, alerts, feed, samples, santa, scenes
 from .draw import H, W, Canvas, rgb565
 from .logos import Logos
 from .snow import LASTS, snowfall
@@ -88,6 +88,8 @@ class Wall:
                 return [one("morning", {**d, "view": "morning"})]       # Christmas morning: only your house and its lights
             city = [one("city", {**d, "view": "city"}, 13)] if d and d["phase"] == "there" else []      # as long as he is there
             return [one("", d), one("globe", {**d, "view": "globe"}, max(stay, 20)), *city] if d else []       # the globe needs a moment for his trip
+        if key == "alert":
+            return [one(a["id"], a, max(stay, 20) if a["kind"] == "Warning" else stay) for a in self.watches()]
         if key == "overhead":
             return [one(p["hex"], p) for p in s.planes[:6]]
         if key == "playing":
@@ -111,6 +113,21 @@ class Wall:
                     out.append(one(side, {"side": side, "every": every}, every * turns))
             return out
         return [one("", self.weather())]
+
+    def watches(self):
+        """The watches and warnings in force, most urgent first. If we haven't heard for a while we don't know, so we say nothing."""
+        s, now = self.state, time.time()
+        return alerts.in_force(s.watches, now) if now - s.watches_at < alerts.STALE else []
+
+    def urgent(self, now):
+        """A warning doesn't wait for its turn in the round: while one is in force it comes up every so often, the most urgent first."""
+        if not self.settings["show"]["alert"]:
+            return None
+        for s in self.screens("alert"):
+            if s.data["kind"] == "Warning" and now - self.line.last.get(("alert", s.id), 0) >= alerts.EVERY:
+                self.line.shown("alert", s.id)
+                return s
+        return None
 
     def round(self):
         """How long it takes until everything had its turn, in seconds."""
@@ -148,7 +165,7 @@ class Wall:
         held, self.held = self.held, None
         if held and self.valid(held):
             return held
-        return self.line.next(self.settings["order"], self.screens) or Screen("blank", seconds=3)
+        return self.urgent(now) or self.line.next(self.settings["order"], self.screens) or Screen("blank", seconds=3)
 
     def aside(self, s, now):
         """Something more urgent comes in. Keep what was on for afterwards, with the time it had left."""
@@ -322,7 +339,7 @@ class Wall:
                 "flights": self.load(os.path.join(DATA, "flights.json"), []), "flighty": self.flighty(), "stories": self.src.stories.asks, "aeroapi": self.src.airport.asks, "used": self.src.airport.used(),
                 "santa": self.where_santa(), "airport": {k: self.src.airport.here[k] for k in ("code", "name", "city")},
                 "walls": [{k: l[k] for k in ("version", "signal", "since", "free", "low")} for l in self.links.values()],
-                "live": {"overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
+                "live": {"alert": len(self.watches()), "overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
                 "seen": self.src.store.counts(), "people": [{k: p.get(k) for k in ("who", "number", "part", "lands", "status", "day")} for p in self.state.people]}
 
     async def tell(self):
