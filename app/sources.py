@@ -592,13 +592,13 @@ class Sources:
         except Exception as e:
             self.state.health["watches"] = {"ok": True, "at": now, "note": f"whole areas ({type(e).__name__})"}      # the alerts are fine; only the short list of areas has to wait
         self.state.watches, self.state.watches_at = found, now
-        ids = {a["id"] for a in found}
+        here = alerts.in_force(found, now)          # what begins later than a day from now isn't news until it does
         if self.warned is not None and self.settings["show"]["alert"]:
-            for a in alerts.in_force(found, now):
+            for a in here:
                 if a["id"] not in self.warned:
                     self.state.alert("alert", a, 15)        # news once, then it has its turns
-        self.warned = ids
-        return f"{len(found)} in force" if found else "nothing in force"
+        self.warned = {a["id"] for a in here}
+        return f"{len(here)} in force, {len(found) - len(here)} later" if found else "nothing in force"
 
 
 def plain(title):

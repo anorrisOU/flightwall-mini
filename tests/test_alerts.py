@@ -73,15 +73,23 @@ class Priority(unittest.TestCase):
     def test_warnings_before_watches_then_severity_then_what_is_already_happening(self):
         found = alerts.parse(ANSWER, NOW)
         # both warnings have begun; the one that ends first comes first. The watch is for later, and it is only a watch
-        self.assertEqual([a["event"] for a in alerts.in_force(found, NOW)], ["Winter Storm Warning", "Flood Warning", "Flood Watch"])
+        self.assertEqual([a["event"] for a in alerts.in_force(found, NOW)], ["Winter Storm Warning", "Flood Warning"])      # the watch is more than a day off
+        self.assertEqual([a["event"] for a in alerts.in_force(found, at("2026-12-27 00:30"))], ["Winter Storm Warning", "Flood Warning"])
         mk = lambda id, kind, level, starts=None, until=9: {"id": id, "kind": kind, "level": level, "starts": starts, "until": until, "expires": NOW + 1}
         mixed = [mk("a", "Watch", "Extreme"), mk("b", "Warning", "Minor"), mk("c", "Warning", "Extreme"), mk("d", "Warning", "Extreme", starts=NOW + 99), mk("e", "Warning", "Unknown"), mk("f", "Warning", "Severe")]
         self.assertEqual("".join(a["id"] for a in alerts.in_force(mixed, NOW)), "cdfbea")      # a watch never outranks a warning, however extreme
 
+    def test_a_watch_that_is_more_than_a_day_away_waits(self):
+        flood = next(a for a in alerts.parse(ANSWER, NOW) if a["id"] == "flood-watch")           # begins Mon 2026-12-28 6:00
+        opens = flood["starts"] - alerts.HORIZON                                                  # 24 hours before: Sun 6:00
+        self.assertEqual([len(alerts.in_force([flood], t)) for t in (opens - 1, opens, opens + 1, flood["expires"] - 1, flood["expires"])], [0, 1, 1, 1, 0])      # this message lapses on Sunday 9:00, before the weather starts; the service then sends a fresh one
+        self.assertEqual(len(alerts.in_force([{**flood, "starts": None}], NOW)), 1)              # one with no start time is already on
+
     def test_what_has_expired_since_we_looked_drops_out(self):
         found = alerts.parse(ANSWER, NOW)
-        self.assertEqual(len(alerts.in_force(found, NOW)), 3)
-        self.assertEqual([a["event"] for a in alerts.in_force(found, at("2026-12-27 02:00"))], ["Flood Warning", "Flood Watch"])      # the winter storm ended at 1:00
+        self.assertEqual(len(alerts.in_force(found, NOW)), 2)
+        self.assertEqual([a["event"] for a in alerts.in_force(found, at("2026-12-27 02:00"))], ["Flood Warning"])      # the winter storm ended at 1:00
+        self.assertEqual([a["event"] for a in alerts.in_force(found, at("2026-12-27 07:00"))], ["Flood Warning", "Flood Watch"])      # and the watch is now less than a day off
         self.assertEqual(alerts.in_force(found, at("2026-12-27 12:00")), [])
 
 
@@ -140,7 +148,7 @@ class WallCase(unittest.TestCase):
 class OnTheWall(WallCase):
     def test_a_watch_takes_its_turn_in_the_round(self):
         with tempfile.TemporaryDirectory() as d:
-            w, go = self.wall(d, order=["alert", "home"], stay=10, show={"airport": False})
+            w, go = self.wall(d, order=["alert", "home"], stay=10, show={"airport": False}); w.clock = at("2026-12-27 07:00")      # the watch is less than a day off
             self.hear(w, {"features": ANSWER["features"][:1]})                   # just the flood watch
             self.assertEqual(go(20), [("alert", "flood-watch", "l", 10), ("home", "", "l", 10)])
 
@@ -148,20 +156,28 @@ class OnTheWall(WallCase):
         with tempfile.TemporaryDirectory() as d:
             w, go = self.wall(d, order=["home", "alert"], stay=10, show={"airport": False})      # even with alerts put last on the page
             self.hear(w, ANSWER)
-            seen = go(50 + 10 + 10)
-            self.assertEqual(seen[:3], [("alert", "winter-storm-warning", "l", 20), ("alert", "flood-warning", "l", 20), ("home", "", "l", 10)])      # the watch waits for its turn
-            self.assertEqual(seen[3], ("alert", "flood-watch", "l", 10))
+            self.assertEqual(go(50), [("alert", "winter-storm-warning", "l", 20), ("alert", "flood-warning", "l", 20), ("home", "", "l", 10)])      # and the watch, a day and a half off, isn't there
 
     def test_the_first_look_is_not_news_but_a_new_warning_afterwards_is_news_once(self):
         with tempfile.TemporaryDirectory() as d:
             w, go = self.wall(d, show={"airport": False}); first = w.src
             self.hear(w, ANSWER); self.assertEqual(w.state.alerts, [])               # what was there when we started isn't news
-            self.assertEqual(len(w.watches()), 3)
+            self.assertEqual(len(w.watches()), 2)
             tornado = copy.deepcopy(ANSWER["features"][1]); tornado["properties"].update(event="Tornado Warning", severity="Extreme", expires="2026-12-26T21:00:00-05:00", ends="2026-12-26T21:00:00-05:00")
             more = {"features": ANSWER["features"] + [tornado]}
             self.hear(w, more); self.assertEqual([(a[0], a[1]["id"]) for a in w.state.alerts], [("alert", "tornado-warning")])
             self.hear(w, more); self.assertEqual(len(w.state.alerts), 1)              # and not again at every look
             self.assertEqual(w.watches()[0]["event"], "Tornado Warning")
+
+    def test_a_watch_is_news_when_it_comes_within_a_day_not_when_it_is_issued(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d, show={"airport": False})
+            self.hear(w, {"features": ANSWER["features"][:1]})                      # the first look, with the watch two days off
+            self.assertEqual((w.state.alerts, w.watches()), ([], []))
+            w.clock = at("2026-12-27 05:59"); self.hear(w, {"features": ANSWER["features"][:1]}); self.assertEqual(w.state.alerts, [])
+            w.clock = at("2026-12-27 06:01"); self.hear(w, {"features": ANSWER["features"][:1]})
+            self.assertEqual([(a[0], a[1]["id"]) for a in w.state.alerts], [("alert", "flood-watch")])
+            self.hear(w, {"features": ANSWER["features"][:1]}); self.assertEqual(len(w.state.alerts), 1)      # and only once
 
     def test_news_makes_the_wall_jump_to_it_and_come_back(self):
         with tempfile.TemporaryDirectory() as d:
@@ -175,8 +191,8 @@ class OnTheWall(WallCase):
     def test_it_asks_only_for_nothing_when_we_have_not_heard_for_a_while(self):
         with tempfile.TemporaryDirectory() as d:
             w, go = self.wall(d, show={"airport": False}); self.hear(w, ANSWER)
-            self.assertEqual(len(w.watches()), 3)
-            w.clock += alerts.STALE - 1; self.assertEqual(len(w.watches()), 3)
+            self.assertEqual(len(w.watches()), 2)
+            w.clock += alerts.STALE - 1; self.assertEqual(len(w.watches()), 2)
             w.clock += 2; self.assertEqual(w.watches(), [])               # it may be over, and we can't know: better nothing than something old
             self.assertEqual(w.screens("alert"), [])
 
@@ -185,7 +201,7 @@ class OnTheWall(WallCase):
             w, go = self.wall(d, show={"airport": False}); self.hear(w, ANSWER)
             first = w.urgent(w.clock); self.assertEqual((first.key, first.id, first.kind), ("alert", "winter-storm-warning", "live"))
             second = w.urgent(w.clock); self.assertEqual(second.id, "flood-warning")     # one at a time, the most urgent first
-            self.assertIsNone(w.urgent(w.clock))                                       # the watch has to wait for its turn in the round, like anything else
+            self.assertIsNone(w.urgent(w.clock))                                       # only two warnings, and each has had its turn
             w.clock += alerts.EVERY - 1; self.assertIsNone(w.urgent(w.clock))
             w.clock += 1; self.assertEqual(w.urgent(w.clock).id, "winter-storm-warning")      # and then they come round again
 

@@ -11,6 +11,7 @@ HEADERS = {"User-Agent": "led-wall/1.0 (flightwall-mini)", "Accept": "applicatio
 KINDS = ["Warning", "Watch"]            # most urgent first. Advisories and statements are not worth the wall
 LEVELS = ["Extreme", "Severe", "Moderate", "Minor"]
 STALE = 30 * 60                         # if we haven't heard for this long we say nothing, rather than something that may be over
+HORIZON = 24 * 3600                     # a watch that doesn't begin for more than this long is not for the wall yet
 EVERY = 90                              # a warning in force comes up at least this often, however long the round is
 
 
@@ -45,11 +46,12 @@ def parse(data, now):
 
 
 def in_force(found, now):
-    """What still counts at `now`, the most urgent first: warnings before watches, then how severe, then what is happening before what is coming."""
+    """What still counts at `now`, the most urgent first: warnings before watches, then how severe, then what is happening before what is coming.
+    What doesn't begin within the next day is left out until it does."""
     def urgency(a):
         level = LEVELS.index(a["level"]) if a["level"] in LEVELS else len(LEVELS)
         return KINDS.index(a["kind"]), level, bool(a["starts"] and a["starts"] > now), a["until"]
-    return sorted((a for a in found if a["expires"] > now), key=urgency)
+    return sorted((a for a in found if a["expires"] > now and not (a["starts"] and a["starts"] > now + HORIZON)), key=urgency)
 
 
 def outline(zone):
