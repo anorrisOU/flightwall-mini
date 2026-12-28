@@ -15,7 +15,7 @@ from dataclasses import replace
 from aiohttp import WSMsgType, web
 from PIL import Image
 
-from . import airport, alerts, feed, samples, santa, scenes
+from . import airport, alerts, feed, forecast, samples, santa, scenes
 from .draw import H, W, Canvas, rgb565
 from .logos import Logos
 from .snow import LASTS, snowfall
@@ -112,7 +112,15 @@ class Wall:
                     every = max(3.5, stay / turns)
                     out.append(one(side, {"side": side, "every": every}, every * turns))
             return out
+        if key == "forecast":
+            days = self.outlook()
+            return [one("", {"days": days})] if days else []
         return [one("", self.weather())]
+
+    def outlook(self):
+        """The next three days, as long as we heard of them lately. If we haven't heard for a while we don't know, so we say nothing."""
+        s = self.state
+        return s.forecast if time.time() - s.forecast_at < forecast.STALE else []
 
     def watches(self):
         """The watches and warnings in force, most urgent first. If we haven't heard for a while we don't know, so we say nothing."""
@@ -339,7 +347,7 @@ class Wall:
                 "flights": self.load(os.path.join(DATA, "flights.json"), []), "flighty": self.flighty(), "stories": self.src.stories.asks, "aeroapi": self.src.airport.asks, "used": self.src.airport.used(),
                 "santa": self.where_santa(), "airport": {k: self.src.airport.here[k] for k in ("code", "name", "city")},
                 "walls": [{k: l[k] for k in ("version", "signal", "since", "free", "low")} for l in self.links.values()],
-                "live": {"alert": len(self.watches()), "overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
+                "live": {"alert": len(self.watches()), "forecast": len(self.outlook()), "overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
                 "seen": self.src.store.counts(), "people": [{k: p.get(k) for k in ("who", "number", "part", "lands", "status", "day")} for p in self.state.people]}
 
     async def tell(self):

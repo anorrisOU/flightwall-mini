@@ -71,6 +71,12 @@ def make(name, titles=(), books=(), code="BOS"):
         stop = lambda city: ("santa", {**base, "phase": "there", "at": {"city": city}, "view": "city"})
         return [stop("Paris"), ("santa", {**base, "phase": "there", "at": {"city": "Tokyo"}}), stop("Rome"), stop("your house"), ("santa", {**base, "phase": "there", "at": {"city": "your house"}, "here": True, "gifts": 5120664381}),
                 ("santa", {**santa.where(BOS["lat"], BOS["lon"], 1798157400), "now": now, "comes": now + 22800, "view": "globe"})]      # one evening in 2026, somewhere over Europe
+    if name == "forecast":
+        day = lambda label, kind, hi, lo, rain: {"label": label, "kind": kind, "hi": hi, "lo": lo, "rain": rain}
+        return [("forecast", {"days": [day("TODAY", "part", 41, 28, 10), day("MON", "rain", 38, 25, 70), day("TUE", "sun", 44, 30, 5)]}),
+                ("forecast", {"days": [day("TODAY", "moonpart", None, 22, 0), day("WED", "fog", 38, 31, 20), day("THU", "wind", 45, 33, 0)]}),         # evening: today has no high any more
+                ("forecast", {"days": [day("TODAY", "snow", -4, -12, 60), day("FRI", "cloud", -12, -23, 10), day("SAT", "haze", 8, -6, 0)]}),
+                ("forecast", {"days": [day("TODAY", "sun", 105, 78, 0), day("SUN", "bolt", 112, 96, 80), day("MON", "part", 99, 74, 20)]})]
     if name == "setup":
         return [("setup", {"wifi": "Wall-Setup", "code": "48213907"})]
     if name == "home":
@@ -78,4 +84,4 @@ def make(name, titles=(), books=(), code="BOS"):
     return []
 
 
-NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "alert", "santa", "home", "setup"]
+NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "alert", "santa", "home", "forecast", "setup"]

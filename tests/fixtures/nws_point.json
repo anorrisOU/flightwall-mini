@@ -1,0 +1,6 @@
+{
+ "properties": {
+  "forecast": "https://api.weather.gov/gridpoints/BOX/74,102/forecast",
+  "forecastZone": "https://api.weather.gov/zones/forecast/MAZ015"
+ }
+}

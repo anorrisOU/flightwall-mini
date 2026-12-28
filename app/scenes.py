@@ -856,6 +856,93 @@ def _weather(c, kind, cx, cy, t):
             d.polygon([(cx + 2, y + 7), (cx - 5, y + 15), (cx, y + 15), (cx - 3, y + 21), (cx + 6, y + 12), (cx + 1, y + 12)], fill=(255, 210, 40))
 
 
+# ---- the forecast: three days across, so its icons are the wall's weather pictures drawn smaller ----
+FORECAST_COLUMNS = [(0, 43), (43, 86), (86, 128)]
+RAIN_FROM = 30                      # a chance of rain below this much is shown dim
+
+
+def _sky(c, kind, cx, cy):
+    """The weather pictures of the home screen, about 15 pixels tall and without the moving rain. `cy` is the middle."""
+    d = c.d
+    def cloud(x, y):
+        for x0, y0, r in ((-4, 1, 3), (0, -2, 4), (4, 1, 3)):
+            d.ellipse((x + x0 - r, y + y0 - r, x + x0 + r, y + y0 + r), fill=SOFT)
+        d.rectangle((x - 4, y + 1, x + 4, y + 4), fill=SOFT)
+    def sun(x, y, r):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 190, 30))
+        for i in range(8):
+            a = math.pi / 4 * i
+            d.line((x + math.cos(a) * (r + 2), y + math.sin(a) * (r + 2), x + math.cos(a) * (r + 3), y + math.sin(a) * (r + 3)), fill=(255, 190, 30))
+    def moon(x, y, r):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(225, 225, 200))
+        d.ellipse((x - r + 3, y - r - 2, x + r + 2, y + r - 3), fill=(0, 0, 0))
+    if kind == "sun":
+        sun(cx, cy, 3)
+    elif kind == "moon":
+        moon(cx - 1, cy, 5)
+    elif kind == "part":
+        sun(cx + 4, cy - 4, 2)
+        cloud(cx - 1, cy + 2)
+    elif kind == "moonpart":
+        d.ellipse((cx + 1, cy - 8, cx + 8, cy - 1), fill=(225, 225, 200))        # a whole pale disc, no rays: the moon, not the sun
+        cloud(cx - 1, cy + 2)
+    elif kind == "fog":
+        cloud(cx, cy - 4)
+        for i, (a, b) in enumerate(((-7, 6), (-5, 7), (-7, 5))):
+            d.line((cx + a, cy + 1 + i * 2, cx + b, cy + 1 + i * 2), fill=SOFT if i == 1 else DIM)
+    elif kind == "haze":
+        sun(cx, cy, 3)
+        for y in (cy - 1, cy + 3):
+            d.line((cx - 8, y, cx + 8, y), fill=DIM)
+    elif kind == "wind":
+        for y, end in ((cy - 4, 3), (cy, 6), (cy + 4, 1)):
+            d.line((cx - 7, y, cx + end, y), fill=SOFT)
+            d.point((cx + end + 1, y - 1 if y <= cy else y + 1), fill=SOFT)
+        d.point((cx + 5, cy - 6), fill=SOFT)
+        d.point((cx + 7, cy - 3), fill=SOFT)
+        d.point((cx + 3, cy + 6), fill=SOFT)
+    elif kind in ("rain", "snow", "bolt"):
+        cloud(cx, cy - 4)
+        if kind == "rain":
+            for i in range(4):
+                d.line((cx - 5 + i * 3, cy + 2 + i % 2, cx - 6 + i * 3, cy + 4 + i % 2), fill=SKY)
+        elif kind == "snow":
+            for i in range(4):
+                d.point((cx - 5 + i * 3, cy + 2 + i % 2 * 2), fill=WHITE)
+        else:
+            d.polygon([(cx + 1, cy - 1), (cx - 2, cy + 2), (cx, cy + 2), (cx - 1, cy + 5), (cx + 3, cy + 1), (cx + 1, cy + 1)], fill=(255, 210, 40))
+    else:
+        cloud(cx, cy)
+
+
+def _degrees(value):
+    return None if value is None else str(round(value))
+
+
+def forecast(c, t, d, logos):
+    """Today and the next two days from the National Weather Service: the day, its weather, the high and the low, and the chance of rain.
+    The first line leaves the corner free for the time, which is why the days are under it."""
+    c.text(2, 9, "Forecast", SMALL, SOFT)
+    days = d.get("days")
+    for i, day in enumerate([x for x in days if isinstance(x, dict)][:3] if isinstance(days, list) else []):
+        x0, x1 = FORECAST_COLUMNS[i]
+        cx = (x0 + x1) // 2
+        if i:
+            c.d.line((x0, 12, x0, H - 1), fill=FAINT)
+        c.text(cx, 19, str(day.get("label") or ""), SMALL, WHITE if i == 0 else AMBER, "c", room=x1 - x0 - 2)
+        _sky(c, day.get("kind"), cx, 31)
+        hi, lo = _degrees(day.get("hi")), _degrees(day.get("lo"))
+        if hi is not None and lo is not None:
+            big, small = next(((a, b) for a, b in ((SEMI, SMALL), (SMALL, SMALL), (SMALL, SMALL_LIGHT)) if width(hi, a) + 3 + width(lo, b) <= 41), (SMALL, SMALL_LIGHT))
+            left = cx - (width(hi, big) + 3 + width(lo, small)) // 2
+            c.text(left, 51, hi, big, AMBER)
+            c.text(left + width(hi, big) + 3, 51, lo, small, SKY)
+        elif hi is not None or lo is not None:        # today, once its daytime is over: only tonight's low
+            c.text(cx, 51, hi if lo is None else lo, SEMI, AMBER if lo is None else SKY, "c", room=x1 - x0 - 2)
+        if day.get("rain") is not None:
+            c.text(cx, 63, f"{round(day['rain'])}%", SMALL, SKY if day["rain"] >= RAIN_FROM else DIM, "c")
+
+
 def home(c, t, d, logos):
     """Clock and weather, for a quiet sky."""
     lt = time.localtime(d.get("now") or time.time())
@@ -881,7 +968,7 @@ def setup(c, t, d, logos):
         c.text(68, y, line, name, color, room=60)
 
 
-ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, alert, santa, home, setup)}
+ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, alert, santa, home, forecast, setup)}
 
 
 def draw(name, c, t, d, logos):
