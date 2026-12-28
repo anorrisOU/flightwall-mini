@@ -10,7 +10,7 @@ import time
 
 import aiohttp
 
-from . import alerts, planes
+from . import alerts, forecast, planes
 from .airport import Airport
 from .cards import cards
 from .geo import bearing, flown, miles, on_the_way
@@ -33,6 +33,8 @@ class State:
         self.weather = {}
         self.watches = []       # watches and warnings in force here, as the National Weather Service last said, and when
         self.watches_at = 0
+        self.forecast = []      # the next three days here, as the National Weather Service last said, and when
+        self.forecast_at = 0
         self.tv = False         # the living room TV is playing
         self.health = {}        # source -> {ok, at, note}
         self.alerts = []        # news: (scene, data, seconds, at), newest last
@@ -122,7 +124,7 @@ class Sources:
     async def start(self):
         self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15), headers={"User-Agent": "led-wall/1.0"})
         self.jobs = [("planes", self.sky, 12), ("plex", self.plex, 5), ("titles", self.title_logos, 3600), ("board", self.arrivals, 60),
-                ("home", self.house, 3), ("weather", self.sky_report, 300), ("watches", self.watches, 120), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
+                ("home", self.house, 3), ("weather", self.sky_report, 300), ("watches", self.watches, 120), ("forecast", self.three_days, 1800), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
                      ("radar", self.airport.radar, 15), ("timetable", self.airport.timetable, 60)]
         return [asyncio.create_task(self.keep_doing(*j)) for j in self.jobs]
 
@@ -599,6 +601,29 @@ class Sources:
                     self.state.alert("alert", a, 15)        # news once, then it has its turns
         self.warned = {a["id"] for a in here}
         return f"{len(here)} in force, {len(found) - len(here)} later" if found else "nothing in force"
+
+    async def three_days(self):
+        """Today and the next two days for the house, from the National Weather Service. Where the forecast lives for a point is asked once and kept in forecast.json."""
+        now = time.time()
+        point = [round(float(self.cfg["lat"]), 4), round(float(self.cfg["lon"]), 4)]
+        book = self.read("forecast.json", {})
+        if book.get("point") != point or not book.get("url"):          # the first time, or the wall has moved
+            got = await self.get(f"{forecast.POINTS}/{point[0]},{point[1]}", headers=forecast.HEADERS)
+            book = {"point": point, "url": got["properties"]["forecast"]}
+            with open(os.path.join(self.data, "forecast.json"), "w") as f:
+                json.dump(book, f)
+        try:
+            data = await self.get(book["url"], headers=forecast.HEADERS)
+        except aiohttp.ClientResponseError as e:
+            if e.status == 404 and os.path.exists(os.path.join(self.data, "forecast.json")):
+                os.remove(os.path.join(self.data, "forecast.json"))     # the service moved the point to another grid: ask again next time
+            raise
+        found = forecast.days(data, now)
+        if not found:
+            raise ValueError("no forecast")             # keep what we had, and ask again soon
+        self.state.forecast, self.state.forecast_at = found, now
+        odd = [d["icon"].rsplit("/", 1)[-1].split("?")[0] or d["words"] for d in found if not d["sure"]]
+        return f"{len(found)} days" + (f", unknown icon: {', '.join(odd)}" if odd else "")
 
 
 def plain(title):

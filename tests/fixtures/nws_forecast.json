@@ -1,0 +1,218 @@
+{
+ "properties": {
+  "units": "us",
+  "updateTime": "2026-12-27T21:14:43+00:00",
+  "periods": [
+   {
+    "number": 1,
+    "name": "This Afternoon",
+    "startTime": "2026-12-27T17:00:00-05:00",
+    "endTime": "2026-12-27T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 49,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 1
+    },
+    "shortForecast": "Cloudy",
+    "icon": "https://api.weather.gov/icons/land/day/ovc?size=medium"
+   },
+   {
+    "number": 2,
+    "name": "Tonight",
+    "startTime": "2026-12-27T18:00:00-05:00",
+    "endTime": "2026-12-28T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 44,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 45
+    },
+    "shortForecast": "Mostly Cloudy then Chance Light Rain",
+    "icon": "https://api.weather.gov/icons/land/night/bkn/rain,50?size=medium"
+   },
+   {
+    "number": 3,
+    "name": "Monday",
+    "startTime": "2026-12-28T06:00:00-05:00",
+    "endTime": "2026-12-28T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 53,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 100
+    },
+    "shortForecast": "Heavy Rain",
+    "icon": "https://api.weather.gov/icons/land/day/rain,80/rain,100?size=medium"
+   },
+   {
+    "number": 4,
+    "name": "Monday Night",
+    "startTime": "2026-12-28T18:00:00-05:00",
+    "endTime": "2026-12-29T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 43,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 98
+    },
+    "shortForecast": "Heavy Rain",
+    "icon": "https://api.weather.gov/icons/land/night/rain,100/rain,90?size=medium"
+   },
+   {
+    "number": 5,
+    "name": "Tuesday",
+    "startTime": "2026-12-29T06:00:00-05:00",
+    "endTime": "2026-12-29T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 47,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 69
+    },
+    "shortForecast": "Light Rain Likely",
+    "icon": "https://api.weather.gov/icons/land/day/rain,70/rain,20?size=medium"
+   },
+   {
+    "number": 6,
+    "name": "Tuesday Night",
+    "startTime": "2026-12-29T18:00:00-05:00",
+    "endTime": "2026-12-30T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 35,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 2
+    },
+    "shortForecast": "Partly Cloudy",
+    "icon": "https://api.weather.gov/icons/land/night/sct?size=medium"
+   },
+   {
+    "number": 7,
+    "name": "Wednesday",
+    "startTime": "2026-12-30T06:00:00-05:00",
+    "endTime": "2026-12-30T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 41,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 4
+    },
+    "shortForecast": "Partly Sunny",
+    "icon": "https://api.weather.gov/icons/land/day/bkn?size=medium"
+   },
+   {
+    "number": 8,
+    "name": "Wednesday Night",
+    "startTime": "2026-12-30T18:00:00-05:00",
+    "endTime": "2026-12-31T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 34,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "shortForecast": "Partly Cloudy",
+    "icon": "https://api.weather.gov/icons/land/night/sct?size=medium"
+   },
+   {
+    "number": 9,
+    "name": "Thursday",
+    "startTime": "2026-12-31T06:00:00-05:00",
+    "endTime": "2026-12-31T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 45,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "shortForecast": "Sunny",
+    "icon": "https://api.weather.gov/icons/land/day/few?size=medium"
+   },
+   {
+    "number": 10,
+    "name": "Thursday Night",
+    "startTime": "2026-12-31T18:00:00-05:00",
+    "endTime": "2027-01-01T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 35,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 0
+    },
+    "shortForecast": "Mostly Clear",
+    "icon": "https://api.weather.gov/icons/land/night/few?size=medium"
+   },
+   {
+    "number": 11,
+    "name": "New Year's Day",
+    "startTime": "2027-01-01T06:00:00-05:00",
+    "endTime": "2027-01-01T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 44,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 2
+    },
+    "shortForecast": "Sunny",
+    "icon": "https://api.weather.gov/icons/land/day/few?size=medium"
+   },
+   {
+    "number": 12,
+    "name": "Friday Night",
+    "startTime": "2027-01-01T18:00:00-05:00",
+    "endTime": "2027-01-02T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 34,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 10
+    },
+    "shortForecast": "Partly Cloudy",
+    "icon": "https://api.weather.gov/icons/land/night/sct?size=medium"
+   },
+   {
+    "number": 13,
+    "name": "Saturday",
+    "startTime": "2027-01-02T06:00:00-05:00",
+    "endTime": "2027-01-02T18:00:00-05:00",
+    "isDaytime": true,
+    "temperature": 42,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 17
+    },
+    "shortForecast": "Mostly Sunny then Slight Chance Rain And Snow",
+    "icon": "https://api.weather.gov/icons/land/day/sct/snow,20?size=medium"
+   },
+   {
+    "number": 14,
+    "name": "Saturday Night",
+    "startTime": "2027-01-02T18:00:00-05:00",
+    "endTime": "2027-01-03T06:00:00-05:00",
+    "isDaytime": false,
+    "temperature": 33,
+    "temperatureUnit": "F",
+    "probabilityOfPrecipitation": {
+     "unitCode": "wmoUnit:percent",
+     "value": 17
+    },
+    "shortForecast": "Slight Chance Rain And Snow then Partly Cloudy",
+    "icon": "https://api.weather.gov/icons/land/night/snow,20/sct?size=medium"
+   }
+  ]
+ }
+}

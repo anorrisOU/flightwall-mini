@@ -231,7 +231,8 @@ const TURNS={
   tracked:["Followed flights",()=>live("tracked")?many(live("tracked"),"flight"):"Nobody is flying"],
   pickup:["Picking someone up",()=>"Jumps the line when it's time to leave"],
   board:["Arrivals at home",()=>counts([st.live.board[0],"on the way"],[st.live.board[1],"new"],[st.live.board[2],"coming up"])||"No new shows, movies or books"],
-  home:["Clock and weather",()=>"Always there"]};
+  home:["Clock and weather",()=>"Always there"],
+  forecast:["3-day forecast",()=>live("forecast")?"Today and the next two days from the National Weather Service":"Waiting to hear from the National Weather Service"]};
 const NEWS={
   new_plane:["A plane comes over",()=>`Within ${many(st.settings.radius,"mile")} of the house`],
   rare:["Rare planes",()=>"Military, emergencies, a type never seen here"],
@@ -327,7 +328,7 @@ const LINKS=[
   {k:"stories",name:"Stories",of:["stories","books"],what:"Who is listening or reading, and new books",need:()=>st.stories,url:"/api/stories",hint:"stories_…",
     steps:()=>steps("In Stories, open <b>Your account</b>, then <b>API keys</b>.","Make a new key with <b>Everything you may do</b>. Only an admin's key with that level may see who is listening. The wall just looks.","Paste it here.")},
   {k:"arr",name:"Sonarr and Radarr",of:["board","titles"],what:"New shows and movies, and their logos"},
-  {k:"nws",name:"Weather alerts",of:["watches"],what:"Watches and warnings from the National Weather Service. No account needed"},
+  {k:"nws",name:"National Weather Service",of:["watches","forecast"],what:"Watches and warnings, and the 3-day forecast. No account needed"},
   {k:"ha",name:"Home Assistant",of:["home","weather"],what:"Doorbell, living room TV and weather"},
   {k:"flighty",name:"Flighty",what:"Your flights and those of friends",say:()=>{const f=st.flighty;if(!f)return["off","Not set up"];const n=f.flights[0];
     if(Date.now()/1000-f.at>3600)return["bad","Mac not answering",`Last news ${new Date(f.at*1000).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})}`];

@@ -41,6 +41,7 @@ In turn, in the order you drag them into, each for as long as you like:
 | Now playing | Plex with Tautulli |
 | Arrivals at home: new and coming shows and movies | a media library manager, see [the setup](docs/setup.md#connect-your-apps) |
 | Clock and weather | Home Assistant, for the weather |
+| 3-day forecast: today and the next two days from the National Weather Service for your latitude and longitude, each with its weather, high, low and chance of rain. It takes its turn after the clock and weather, and says nothing if the service hasn't answered for 3 hours | nothing |
 | Watches and warnings: flood, tornado, winter storm and the like, from the National Weather Service for your latitude and longitude, with the areas cut down to your own zone and the ones next to it. A new one jumps the line, warnings come back every 90 seconds, watches take their turn and show once they are less than a day away | nothing |
 | Santa, on Christmas Eve: where he is and when he is at your house | nothing |
 

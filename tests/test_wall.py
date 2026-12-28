@@ -262,7 +262,7 @@ class AtTheAirport(unittest.TestCase):
 
 class InTurn(unittest.TestCase):
     def test_order(self):
-        self.assertEqual(order(["home", "nope", "board", "home"]), ["santa", "alert", "home", "board", "overhead", "airport", "playing", "tracked", "pickup"]); self.assertEqual(order("x"), TURNS)
+        self.assertEqual(order(["home", "nope", "board", "home"]), ["santa", "alert", "home", "board", "overhead", "airport", "playing", "tracked", "pickup", "forecast"]); self.assertEqual(order("x"), TURNS)
 
     def test_the_line_goes_round_and_nobody_waits_twice(self):
         have = {"overhead": "abc", "home": "h", "playing": "1234"}
