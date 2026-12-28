@@ -6,6 +6,6 @@ services:
     user: "1000:1000"              # whoever owns ./data (on Unraid 99:100)
     ports: ["8770:8770"]
     environment:
-      TZ: America/Denver         # your time zone: the wall shows the time
+      TZ: America/New_York         # your time zone: the wall shows the time
     volumes: ["./data:/data"]
     restart: unless-stopped
