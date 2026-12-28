@@ -10,7 +10,7 @@ import time
 
 import aiohttp
 
-from . import alerts, forecast, planes
+from . import alerts, forecast, planes, sports
 from .airport import Airport
 from .cards import cards
 from .geo import bearing, flown, miles, on_the_way
@@ -35,6 +35,8 @@ class State:
         self.watches_at = 0
         self.forecast = []      # the next three days here, as the National Weather Service last said, and when
         self.forecast_at = 0
+        self.colors = {}        # a team's school colour by its number at ESPN, "rrggbb" (or "" when it has none): kept in colors.json, because it never changes
+        self.sports = {}        # the games of each followed team, as ESPN last said (a team's id from sports.FOLLOW -> {"games": [...], "at": when})
         self.tv = False         # the living room TV is playing
         self.health = {}        # source -> {ok, at, note}
         self.alerts = []        # news: (scene, data, seconds, at), newest last
@@ -106,6 +108,7 @@ class Sources:
         self.rang = None
         self.told = {}           # what we already made an alert for
         self.over = None         # planes over the house at the last look
+        self.scored = False      # the first look at ESPN is done: a game that is on from then on is news, but one that was on at the start isn't
         self.warned = None       # watches and warnings at the last look; None = first look, nothing is news yet
         self.here = {}           # app -> what had arrived at the last look
         self.library = []
@@ -113,6 +116,7 @@ class Sources:
         self.stories = Stories(self)
         self.airport = Airport(self)
         state.weather = self.read("weather.json", {})
+        state.colors = self.read("colors.json", {})
 
     def read(self, name, empty):
         try:
@@ -124,7 +128,7 @@ class Sources:
     async def start(self):
         self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15), headers={"User-Agent": "led-wall/1.0"})
         self.jobs = [("planes", self.sky, 12), ("plex", self.plex, 5), ("titles", self.title_logos, 3600), ("board", self.arrivals, 60),
-                ("home", self.house, 3), ("weather", self.sky_report, 300), ("watches", self.watches, 120), ("forecast", self.three_days, 1800), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
+                ("home", self.house, 3), ("weather", self.sky_report, 300), ("watches", self.watches, 120), ("forecast", self.three_days, 1800), ("scores", self.scores, sports.BUSY), ("people", self.people, 45), ("stories", self.stories.playing, 8), ("books", self.stories.arrivals, 60),
                      ("radar", self.airport.radar, 15), ("timetable", self.airport.timetable, 60)]
         return [asyncio.create_task(self.keep_doing(*j)) for j in self.jobs]
 
@@ -176,6 +180,7 @@ class Sources:
         self.state.planes = []
         self.state.on.clear()
         self.over = self.playing = self.rang = self.warned = self.stories.before = None
+        self.scored = False
         self.airport.craft = {}
 
     @staticmethod
@@ -624,6 +629,63 @@ class Sources:
         self.state.forecast, self.state.forecast_at = found, now
         odd = [d["icon"].rsplit("/", 1)[-1].split("?")[0] or d["words"] for d in found if not d["sure"]]
         return f"{len(found)} days" + (f", unknown icon: {', '.join(odd)}" if odd else "")
+
+    async def scores(self):
+        """The games of the teams we follow, from ESPN. Each team is asked about as often as it matters: every half minute while a game is on or about to begin, every quarter hour otherwise.
+        What ESPN says is kept until it says something else, so a failed answer never empties the wall. A game we see begin or end is news once."""
+        now, news, heard, failed = time.time(), [], 0, 0
+        for e in sports.FOLLOW:
+            kept = self.state.sports.get(e["id"], {})
+            if not sports.due(kept.get("games", []), kept.get("at", 0), now):
+                continue
+            answers = []
+            try:
+                for kind in sports.SEASON_TYPES:
+                    try:
+                        answers.append(sports.games(await self.get(sports.url(e, kind), headers=sports.HEADERS), e["espn"]))
+                    except aiohttp.ClientResponseError as err:
+                        if err.status != 404:       # a part of the season that isn't there (yet) is nothing; anything else is a failure
+                            raise
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                failed += 1                         # keep what we had for this team, and ask again at the next look
+                continue
+            found = sports.merged(*answers)
+            was = {g["id"] for g in kept.get("games", []) if g["state"] == "in"}
+            ended = {i: at for i, at in kept.get("ended", {}).items() if now - at < 86400}
+            for g in found:
+                if g["id"] in was and g["state"] == "post" and g["done"]:
+                    ended[g["id"]] = now            # it was on a moment ago and is over now: two hours from here
+                    news.append((e, g, "final"))
+                elif g["state"] == "in" and g["id"] not in was:
+                    news.append((e, g, "live"))
+            self.state.sports[e["id"]] = {"games": found, "at": now, "ended": ended}
+            heard += 1
+        news, self.scored = news if self.scored else [], True           # a game that was on when the wall started (or woke up) isn't news
+        for e, g, phase in news:
+            if self.settings["show"]["game"]:
+                self.state.alert("game", sports.screen(e, g, phase, now), 15 if phase == "live" else 12)        # news once, then it has its turns
+        if failed and not heard:
+            raise ValueError("no answer from ESPN")
+        shown = [x for e in sports.FOLLOW if (k := self.state.sports.get(e["id"])) for x in sports.showing(e, k["games"], k["at"], now, k.get("ended"), self.state.colors)]
+        for e in sports.FOLLOW:                     # the school colours of those on the wall, asked for once
+            await self.school_colors(e, {x[w] for x in shown if x["team"] == e["team"] for w in ("us_id", "them_id")})
+        live = sum(x["phase"] == "live" for x in shown)
+        return f"{live} on now" if live else f"{len(shown)} in the window" if shown else "no game now"
+
+
+    async def school_colors(self, entry, ids):
+        """The colour of each of these teams, from ESPN, once: it never changes, so it is kept in colors.json. A team ESPN gives no colour is kept as "" so that we don't ask again."""
+        new = False
+        for team in sorted(ids - set(self.state.colors)):
+            try:
+                t = (await self.get(sports.team_url(entry, team), headers=sports.HEADERS)).get("team") or {}
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, AttributeError):
+                continue                            # not now: at the next look
+            self.state.colors[team] = sports.pick_color(t.get("color"), t.get("alternateColor"))
+            new = True
+        if new:
+            with open(os.path.join(self.data, "colors.json"), "w") as f:
+                json.dump(self.state.colors, f)
 
 
 def plain(title):

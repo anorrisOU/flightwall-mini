@@ -77,6 +77,23 @@ def make(name, titles=(), books=(), code="BOS"):
                 ("forecast", {"days": [day("TODAY", "moonpart", None, 22, 0), day("WED", "fog", 38, 31, 20), day("THU", "wind", 45, 33, 0)]}),         # evening: today has no high any more
                 ("forecast", {"days": [day("TODAY", "snow", -4, -12, 60), day("FRI", "cloud", -12, -23, 10), day("SAT", "haze", 8, -6, 0)]}),
                 ("forecast", {"days": [day("TODAY", "sun", 105, 78, 0), day("SUN", "bolt", 112, 96, 80), day("MON", "part", 99, 74, 20)]})]
+    if name == "game":
+        # a game before it, while it is on, and after it. The pictures are the real ones: the wall fetches them the first time it shows one of these
+        team = lambda id: (f"team:{id}", f"https://a.espncdn.com/i/teamlogos/ncaa/500-dark/{id}.png")
+        net = {"ESPN+": ("net:espnplus", "https://a.espncdn.com/guid/322a7e47-3cdb-3b5c-ab1b-678e1f2c27e5/logos/default-dark.png"),
+               "ACC Network": ("net:acc_network", "https://a.espncdn.com/guid/8936b3f6-e2cb-3924-807b-00f236018174/logos/default-dark.png"),
+               "CW": ("net:cw", "https://a.espncdn.com/guid/1cea662c-18ca-3bbe-a88d-fb4e42bb8ecb/logos/default-dark.png")}
+
+        SCHOOL = {195: "154734", 52: "782f40", 183: "000e54", 189: "fe5000", 2449: "01402a"}      # as ESPN gives them
+
+        def game(phase, who, sport, opp, ids, tv, us=None, them=None, when="", start=0, **k):
+            art = {"us": team(ids[0]), "them": team(ids[1]), **({"net": net[tv]} if tv else {})}
+            return ("game", {"id": "sample", "phase": phase, "team": who, "sport": sport, "now": now, "start": now + start, "us": us, "them": them, "opp": opp, "home": True, "neutral": False,
+                             "won": None if us is None else us > them, "overtime": "", "when": when, "net": tv, "colors": {w: SCHOOL[i] for w, i in zip(("us", "them"), ids) if i in SCHOOL}, "logos": {k: v[0] for k, v in art.items()}, "urls": {v[0]: v[1] for v in art.values()}, **k})
+        return [game("pre", "Ohio", "Basketball", "BGSU", (195, 189), "ESPN+", start=5400), game("pre", "FSU", "Basketball", "SYR", (52, 183), "ACC Network", start=3000),
+                game("live", "Ohio", "Basketball", "BGSU", (195, 189), "ESPN+", 58, 51, "2H 8:14"), game("live", "Ohio", "Football", "NDSU", (195, 2449), "CW", 7, 21, "Q3 10:02"),
+                game("live", "FSU", "Basketball", "SYR", (52, 183), "ACC Network", 103, 103, "2OT 0:41"),
+                game("final", "Ohio", "Basketball", "BGSU", (195, 189), "ESPN+", 79, 70), game("final", "FSU", "Basketball", "SYR", (52, 183), "ACC Network", 90, 95, overtime="OT")]
     if name == "setup":
         return [("setup", {"wifi": "Wall-Setup", "code": "48213907"})]
     if name == "home":
@@ -84,4 +101,4 @@ def make(name, titles=(), books=(), code="BOS"):
     return []
 
 
-NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "alert", "santa", "home", "forecast", "setup"]
+NAMES = ["overhead", "new_plane", "friend_overhead", "tracked", "pickup", "started", "playing", "board", "arrived", "airport", "rare", "doorbell", "alert", "santa", "home", "forecast", "game", "setup"]
