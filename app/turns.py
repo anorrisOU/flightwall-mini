@@ -3,10 +3,10 @@ News jumps the line; afterwards the screen it pushed aside comes back and the li
 import time
 from dataclasses import dataclass, field
 
-TURNS = ["santa", "alert", "overhead", "airport", "playing", "tracked", "pickup", "board", "home", "forecast"]
-FIRST = ("santa", "alert")
+TURNS = ["santa", "alert", "game", "overhead", "airport", "playing", "tracked", "pickup", "board", "home", "forecast"]
+FIRST = ("santa", "alert", "game")
 NEWS = ["new_plane", "rare", "friend_overhead", "started", "arrived", "doorbell"]
-MOST = {"playing": 3, "pickup": 3, "santa": 3, "alert": 3}      # how many of one kind in a row; of the others two. The rest has its turn the next time round
+MOST = {"playing": 3, "pickup": 3, "santa": 3, "alert": 3, "game": 3}      # how many of one kind in a row; of the others two. The rest has its turn the next time round
 STALE = 60                              # news that had to wait longer than this is no news
 
 
@@ -26,7 +26,7 @@ class Screen:
 
 
 def order(wanted):
-    """The order from the page, with whatever it doesn't know yet at the end. Santa and the weather alerts go first: he has just one day, and they can't wait."""
+    """The order from the page, with whatever it doesn't know yet at the end. Santa, the weather alerts and a game that is on go first: he has just one day, and they can't wait."""
     known = [k for k in dict.fromkeys(wanted if isinstance(wanted, list) else []) if k in TURNS]
     new = [k for k in TURNS if k not in known]
     return [k for k in new if k in FIRST] + known + [k for k in new if k not in FIRST]

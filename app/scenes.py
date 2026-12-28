@@ -1,5 +1,7 @@
 """Every screen the wall can show. A scene draws one picture for the moment t (seconds since it
 came up) from a plain dict, so each one can be shown with live data or with samples."""
+import colorsys
+import datetime
 import math
 import random
 import time
@@ -943,6 +945,80 @@ def forecast(c, t, d, logos):
             c.text(cx, 63, f"{round(day['rain'])}%", SMALL, SKY if day["rain"] >= RAIN_FROM else DIM, "c")
 
 
+# ---- sports: a game that is on, and the couple of hours before and after it ----
+TEAM_COLORS = {"Ohio": GREEN, "FSU": GOLD}
+
+
+def _school(text, fallback=WHITE):
+    """A school colour, "rrggbb", made bright enough to read as lettering on the LEDs: dark maroons and navies are black there. Hue stays; the value is lifted and the colour made full, because a dim red or green lifted alone turns pink or mint, and a blue is also paled, because blue LEDs are the dimmest."""
+    try:
+        r, g, b = (int(text[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except (TypeError, ValueError):
+        return fallback
+    h, sat, v = colorsys.rgb_to_hsv(r, g, b)
+    r, g, b = colorsys.hsv_to_rgb(h, max(sat, 0.85), max(v, 0.92))
+    if 0.5 < h < 0.75:
+        r, g, b = (x + (1 - x) * 0.45 for x in (r, g, b))
+    return tuple(round(x * 255) for x in (r, g, b))
+
+
+def _art(c, logos, d, who, x, y, w, h):
+    """A team's or a network's logo, centred in its box. Gives the picture, or None while there is none (it may still be on its way)."""
+    key = (d.get("logos") or {}).get(who)
+    img = logos.fit(key, w, h) if key else None
+    c.picture(img, x, y, w, h)
+    return img
+
+
+def _network(c, logos, d, x, y, w, h, anchor="l"):
+    """Where to watch: the network's logo (at the left of its box, or centred in it), or its name when it has no logo."""
+    key = (d.get("logos") or {}).get("net")
+    img = logos.fit(key, w, h) if key else None
+    if img is not None:
+        c.picture(img, x, y, *((w, h) if anchor == "c" else ()))
+    elif d.get("net"):
+        c.text(x + (w // 2 if anchor == "c" else 1), y + h - 1, str(d["net"]), SMALL_LIGHT, SOFT, anchor, room=w + 20)
+
+
+def game(c, t, d, logos):
+    """A game of ours. Before it: both teams, when it starts and where to watch. While it is on: both scores and where it is, in red like a warning,
+    because it is happening now. After it: the final score, with no network. The first line leaves the corner free for the time."""
+    phase, now = d.get("phase") or "live", d.get("now") or time.time()
+    team, opp, start = str(d.get("team") or "").upper(), str(d.get("opp") or ""), d.get("start")
+    paint = d.get("colors") or {}
+    colors = {who: _school(paint[who], TEAM_COLORS.get(d.get("team"), AMBER) if who == "us" else WHITE) if paint.get(who) else TEAM_COLORS.get(d.get("team"), AMBER) if who == "us" else WHITE for who in ("us", "them")}
+    if colors["us"] != WHITE and colors["them"] != WHITE and max(abs(x - y) for x, y in zip(colors["us"], colors["them"])) < 70:
+        colors["them"] = WHITE                              # two teams of one colour (green and green) would read as one: the other keeps to white
+    if phase == "pre":
+        label, fill, note, note_color = "TIP" if d.get("sport") == "Basketball" else "KICK", AMBER, _stamp(start, now) if isinstance(start, (int, float)) else "", WHITE
+    elif phase == "final":
+        label, fill, note, note_color = "FINAL", GREEN if d.get("won") else SOFT, str(d.get("overtime") or ""), SOFT
+    else:
+        label, fill, note, note_color = "LIVE", RED, str(d.get("when") or ""), AMBER
+    c.d.rectangle((2, 0, 2 + width(label, SMALL) + 4, 9), fill=fill)       # the letters are 8 rows (1 to 8): one row of colour above and one below
+    c.text(4, 9, label, SMALL, (0, 0, 0))
+    if note:
+        c.text(2 + width(label, SMALL) + 9, 9, note, SMALL, note_color, room=TOP - width(label, SMALL) - 11)
+    if phase == "pre":
+        c.text(64, 33, "VS" if d.get("home") or d.get("neutral") else "AT", SEMI, DIM, "c")
+        for who, name, x, name_color in (("us", team, 4, colors["us"]), ("them", opp, 90, colors["them"])):
+            if _art(c, logos, d, who, x, 14, 34, 28):
+                c.text(x + 17, 52, name, SMALL, name_color, "c", room=40)
+            else:                                           # no picture (yet, or ESPN has none for them): the name takes its place
+                c.text(x + 17, 34, name, _big(name, 44, BIG, SEMI, SMALL), name_color, "c", room=44)
+        _network(c, logos, d, 44, 54, 40, 10, "c")
+        return
+    us, them = d.get("us"), d.get("them")
+    ahead = (us or 0) > (them or 0), (them or 0) > (us or 0)
+    for i, (who, name, score, lead, name_color) in enumerate((("us", team, us, ahead[0], colors["us"]), ("them", opp, them, ahead[1], colors["them"]))):
+        y, shown = 14 + i * 19, "-" if score is None else str(score)
+        x = 27 if _art(c, logos, d, who, 2, y, 22, 17) else 3
+        c.text(x, y + 14, name, BIG, name_color, room=W - 3 - width(shown, BIG) - 4 - x)
+        c.text(W - 3, y + 14, shown, BIG, WHITE if lead else SOFT, "r")
+    if phase == "live":                                     # where to watch matters until the game is over
+        _network(c, logos, d, 2, 53, 40, 10)
+
+
 def home(c, t, d, logos):
     """Clock and weather, for a quiet sky."""
     lt = time.localtime(d.get("now") or time.time())
@@ -968,7 +1044,7 @@ def setup(c, t, d, logos):
         c.text(68, y, line, name, color, room=60)
 
 
-ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, alert, santa, home, forecast, setup)}
+ALL = {f.__name__: f for f in (overhead, new_plane, friend_overhead, rare, tracked, pickup, started, playing, board, arrived, airport, doorbell, alert, santa, home, forecast, game, setup)}
 
 
 def draw(name, c, t, d, logos):

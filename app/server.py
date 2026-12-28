@@ -15,7 +15,7 @@ from dataclasses import replace
 from aiohttp import WSMsgType, web
 from PIL import Image
 
-from . import airport, alerts, feed, forecast, samples, santa, scenes
+from . import airport, alerts, feed, forecast, samples, santa, scenes, sports
 from .draw import H, W, Canvas, rgb565
 from .logos import Logos
 from .snow import LASTS, snowfall
@@ -115,12 +115,25 @@ class Wall:
         if key == "forecast":
             days = self.outlook()
             return [one("", {"days": days})] if days else []
+        if key == "game":
+            return [one(g["id"], g, max(stay, 20) if g["phase"] == "live" else stay) for g in self.games()]
         return [one("", self.weather())]
 
     def outlook(self):
         """The next three days, as long as we heard of them lately. If we haven't heard for a while we don't know, so we say nothing."""
         s = self.state
         return s.forecast if time.time() - s.forecast_at < forecast.STALE else []
+
+    def games(self):
+        """The games of our teams that belong on the wall now: the one that is on, and those that begin within two hours or ended less than two hours ago.
+        One game counts once, even if both its teams are ours."""
+        s, now, out = self.state, time.time(), {}
+        for e in sports.FOLLOW:
+            k = s.sports.get(e["id"])
+            if k:
+                for g in sports.showing(e, k["games"], k["at"], now, k.get("ended"), s.colors):
+                    out.setdefault(g["id"], g)
+        return sorted(out.values(), key=lambda g: (g["phase"] != "live", g["start"]))
 
     def watches(self):
         """The watches and warnings in force, most urgent first. If we haven't heard for a while we don't know, so we say nothing."""
@@ -129,11 +142,13 @@ class Wall:
 
     def urgent(self, now):
         """A warning doesn't wait for its turn in the round: while one is in force it comes up every so often, the most urgent first."""
-        if not self.settings["show"]["alert"]:
-            return None
-        for s in self.screens("alert"):
+        for s in self.screens("alert"):         # (these are none when the page has them off)
             if s.data["kind"] == "Warning" and now - self.line.last.get(("alert", s.id), 0) >= alerts.EVERY:
                 self.line.shown("alert", s.id)
+                return s
+        for s in self.screens("game"):          # a game that is on comes up often, but doesn't push everything else out
+            if s.data["phase"] == "live" and now - self.line.last.get(("game", s.id), 0) >= sports.LIVE_EVERY:
+                self.line.shown("game", s.id)
                 return s
         return None
 
@@ -169,6 +184,8 @@ class Wall:
             id = d.get("hex") or d.get("id") or ""
             if scene in ("new_plane", "arrived"):
                 self.line.shown("overhead" if scene == "new_plane" else "board", id)
+            elif scene == "game":
+                self.line.shown("game", id)         # it has just been on: its next turn comes in a little while
             return Screen(scene, id, d, seconds, "news")
         held, self.held = self.held, None
         if held and self.valid(held):
@@ -217,7 +234,17 @@ class Wall:
         return s.data
 
     async def ready(self, d):
-        """Fetch a title logo just before it is needed."""
+        """Fetch the pictures of a game, and a title logo, just before they are needed."""
+        async def fetch(key, url):
+            try:
+                await asyncio.wait_for(self.src.logo(key, url), 6)
+            except Exception:
+                pass
+        await asyncio.gather(*(fetch(k, u) for k, u in (d.get("urls") or {}).items()))       # the teams and the network, each fetched once
+        for k in (d.get("logos") or {}).values():                                             # a network ESPN sends no picture for: the one that comes with the wall
+            if k not in (d.get("urls") or {}) and self.logos.has(k) is not True and (own := sports.bundled(k)):
+                with open(own, "rb") as f:
+                    self.logos.keep(k, f.read())
         what = (d.get("logo") or "").split(":")[0]
         if what in ("tv", "movie", "book"):
             try:
@@ -347,7 +374,7 @@ class Wall:
                 "flights": self.load(os.path.join(DATA, "flights.json"), []), "flighty": self.flighty(), "stories": self.src.stories.asks, "aeroapi": self.src.airport.asks, "used": self.src.airport.used(),
                 "santa": self.where_santa(), "airport": {k: self.src.airport.here[k] for k in ("code", "name", "city")},
                 "walls": [{k: l[k] for k in ("version", "signal", "since", "free", "low")} for l in self.links.values()],
-                "live": {"alert": len(self.watches()), "forecast": len(self.outlook()), "overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
+                "live": {"alert": len(self.watches()), "forecast": len(self.outlook()), "game": len(self.games()), "live": sum(g["phase"] == "live" for g in self.games()), "overhead": len(self.state.planes), "playing": len(self.state.sessions), "board": [sum(c["rank"] == k for c in self.state.cards) for k in (0, 1, 2)], "tracked": len(self.state.people)},
                 "seen": self.src.store.counts(), "people": [{k: p.get(k) for k in ("who", "number", "part", "lands", "status", "day")} for p in self.state.people]}
 
     async def tell(self):
