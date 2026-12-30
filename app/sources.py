@@ -722,7 +722,7 @@ class Sources:
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
                 failed += 1                         # keep what we had for this team, and ask again at the next look
                 continue
-            found = sports.merged(*answers)
+            found = await self.live_scores(e, sports.merged(*answers), now)
             was = {g["id"] for g in kept.get("games", []) if g["state"] == "in"}
             ended = {i: at for i, at in kept.get("ended", {}).items() if now - at < 86400}
             for g in found:
@@ -745,6 +745,18 @@ class Sources:
         live = sum(x["phase"] == "live" for x in shown)
         return f"{live} on now" if live else f"{len(shown)} in the window" if shown else "no game now"
 
+
+    async def live_scores(self, entry, found, now):
+        """The schedule gives no score for a game that is on, so ask for that game's own page (one request each, only while it is on). If that fails the game keeps no score and is asked again at the next look."""
+        out = []
+        for g in found:
+            if sports.wants_score(g, now):
+                try:
+                    g = sports.with_scores(g, await self.get(sports.summary_url(entry, g["id"]), headers=sports.HEADERS))
+                except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                    pass
+            out.append(g)
+        return out
 
     async def school_colors(self, entry, ids):
         """The colour of each of these teams, from ESPN, once: it never changes, so it is kept in colors.json. A team ESPN gives no colour is kept as "" so that we don't ask again."""

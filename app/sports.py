@@ -36,6 +36,11 @@ def url(entry, season_type):
     return f"{BASE}/{entry['path']}/teams/{entry['espn']}/schedule?seasontype={season_type}"
 
 
+def summary_url(entry, event):
+    """One game's own page at ESPN. The schedule sends NO score for a game in progress (seen Dec 29: the clock is there, `score` is missing), but this does."""
+    return f"{BASE}/{entry['path']}/summary?event={event}"
+
+
 def team_url(entry, team):
     """A team's own page at ESPN: where its colours are (the schedule has none)."""
     return f"{BASE}/{entry['path']}/teams/{team}"
@@ -122,8 +127,9 @@ def game(event, team):
         if not (us and them and start and state and event.get("id")):
             return None
         mine, theirs = number(us.get("score")), number(them.get("score"))
-        done = state == "post" and bool(status.get("completed", True)) and mine is not None and theirs is not None
-        return {"id": str(event["id"]), "start": start, "state": state, "done": done, "name": them["team"].get("shortDisplayName") or them["team"].get("displayName") or "",
+        completed = bool(status.get("completed", True))
+        done = state == "post" and completed and mine is not None and theirs is not None
+        return {"id": str(event["id"]), "start": start, "state": state, "done": done, "completed": completed, "name": them["team"].get("shortDisplayName") or them["team"].get("displayName") or "",
                 "opp": them["team"].get("abbreviation") or them["team"].get("shortDisplayName") or "?", "us": mine, "them": theirs,
                 "us_id": str(us["team"]["id"]), "them_id": str(them["team"]["id"]), "us_logo": team_logo(us["team"]), "them_logo": team_logo(them["team"]),
                 "home": us.get("homeAway") == "home", "neutral": bool(c.get("neutralSite")), "won": (mine > theirs) if done else None,
@@ -138,6 +144,24 @@ def games(data, team):
     events = data.get("events") if isinstance(data, dict) else None
     found = [g for g in (game(e, team) for e in events if isinstance(e, dict)) if g] if isinstance(events, list) else []
     return sorted(found, key=lambda g: g["start"])
+
+
+def wants_score(g, now):
+    """Whether a game should have a score but the schedule gave none: one that is on, or ended in the last few hours (a final may lag the schedule too)."""
+    return (g["us"] is None or g["them"] is None) and (g["state"] == "in" or (g["state"] == "post" and 0 <= now - g["start"] < STALE))
+
+
+def with_scores(g, data):
+    """The game with the scores from its summary at ESPN, or the game as it was when the summary doesn't have both."""
+    try:
+        by = {str(x["team"]["id"]): number(x.get("score")) for x in data["header"]["competitions"][0]["competitors"]}
+    except (KeyError, TypeError, AttributeError, IndexError):
+        return g
+    mine, theirs = by.get(g["us_id"]), by.get(g["them_id"])
+    if mine is None or theirs is None:
+        return g
+    done = g["state"] == "post" and g["completed"]
+    return {**g, "us": mine, "them": theirs, "done": done, "won": (mine > theirs) if done else None}
 
 
 def merged(*answers):
