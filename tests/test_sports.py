@@ -21,6 +21,7 @@ load = lambda name: json.load(open(os.path.join(HERE, name + ".json")))
 BB_OHIO, BB_FSU = load("espn_bb_ohio_schedule"), load("espn_bb_fsu_schedule")
 FB_OHIO, FB_OHIO_POST = load("espn_fb_ohio_regular"), load("espn_fb_ohio_post")
 FB_FSU, FB_FSU_POST = load("espn_fb_fsu_regular"), load("espn_fb_fsu_post")
+LIVE_SCHEDULE, LIVE_SUMMARY = load("espn_bb_fsu_live_schedule"), load("espn_bb_fsu_live_summary")      # REAL, recorded Dec 29 2026, FSU vs SYR in the first half
 OHIO_BB, OHIO_FB, FSU_BB, FSU_FB = sports.FOLLOW
 
 
@@ -40,29 +41,43 @@ TAM = at("2026-12-12 15:00")                     # a game FSU lost 90-95 to Texa
 SCHOOL = {"195": ("154734", "ffffff"), "52": ("782f40", "ceb888"), "183": ("000e54", "ff431b"), "131761": (None, None)}
 
 
+LIVE = {}                                        # what ESPN's summary says of each made-up game in progress: event id -> {team id: score}
+
+
+def summary(event):
+    """MADE UP, in the shape of the real summary of a game in progress (recorded Dec 29: scores are plain text, "15", under header > competitions > competitors)."""
+    return {"header": {"competitions": [{"competitors": [{"id": t, "team": {"id": t}, "score": str(n)} for t, n in LIVE[event].items()]}]}}
+
+
 def found(entry, *answers):
-    return sports.merged(*[sports.games(a, entry["espn"]) for a in answers])
+    """The games of these answers, with the score of a live one added from its summary, as the wall does."""
+    games = sports.merged(*[sports.games(a, entry["espn"]) for a in answers])
+    return [sports.with_scores(g, summary(g["id"])) if sports.wants_score(g, g["start"] + 1) and g["id"] in LIVE else g for g in games]
 
 
 def shown(entry, answers, now, ended=None, heard=None):
     return sports.showing(entry, found(entry, *answers), now if heard is None else heard, now, ended)
 
 
-def _change(answer, team, which, us, them, status):
+def _change(answer, team, which, us, them, status, live=False):
     answer = copy.deepcopy(answer)
     event = next(e for e in answer["events"] if e["competitions"][0]["status"]["type"]["state"] == which)
     c = event["competitions"][0]
     c["status"] = status
+    LIVE.pop(event["id"], None)
     for x in c["competitors"]:
         score = us if str(x["team"]["id"]) == str(team) else them
-        x["score"] = {"value": float(score), "displayValue": str(score)}
+        if live:                                  # ESPN's schedule has NO score for a game in progress (seen Dec 29): it is in the summary
+            x.pop("score", None); LIVE.setdefault(event["id"], {})[str(x["team"]["id"])] = score
+        else:
+            x["score"] = {"value": float(score), "displayValue": str(score)}
     return answer, event["id"]
 
 
 def on_now(answer, team, us=58, them=51, period=2, clock="8:14", name="STATUS_IN_PROGRESS"):
-    """MADE UP: the next scheduled game of the answer, changed into a game in progress the way ESPN sends one."""
+    """MADE UP: the next scheduled game of the answer, changed into a game in progress the way ESPN sends one: with the clock and no score (the scores are in `LIVE`, for the summary)."""
     return _change(answer, team, "pre", us, them, {"clock": 0.0, "displayClock": clock, "period": period, "type": {
-        "id": "2", "name": name, "state": "in", "completed": False, "description": "In Progress", "detail": f"{clock} - 2nd Half", "shortDetail": f"{clock} - 2nd Half"}})
+        "id": "2", "name": name, "state": "in", "completed": False, "description": "In Progress", "detail": f"{clock} - 2nd Half", "shortDetail": f"{clock} - 2nd Half"}}, live=True)
 
 
 def over(answer, team, us=79, them=70, period=2):
@@ -405,18 +420,66 @@ class Drawing(unittest.TestCase):
         self.assertEqual((b["name"], b["logo"]), ("ESPNU", "https://x/plain.png"))
 
 
+class LiveScores(unittest.TestCase):
+    """Dec 29, the first real live game: ESPN's schedule had the clock but NO score for it, so the wall showed dashes. The score is in the game's summary."""
+    def test_the_real_schedule_of_a_live_game_has_no_score_and_the_real_summary_has_it(self):
+        g, = sports.games(LIVE_SCHEDULE, "52")
+        self.assertEqual((g["state"], g["us"], g["them"], g["done"]), ("in", None, None, False))     # what the wall saw: dashes
+        self.assertTrue(sports.wants_score(g, g["start"] + 1800))
+        g = sports.with_scores(g, LIVE_SUMMARY)
+        self.assertEqual((g["us"], g["them"], g["us_id"], g["done"], g["won"]), (15, 14, "52", False, None))       # FSU 15, Syracuse 14 (recorded)
+
+    def test_the_scores_go_to_the_right_team_whichever_order_the_summary_lists_them(self):
+        g, = sports.games(LIVE_SCHEDULE, "52")
+        flipped = copy.deepcopy(LIVE_SUMMARY); flipped["header"]["competitions"][0]["competitors"].reverse()
+        self.assertEqual(sports.with_scores(g, flipped)["us"], 15)
+        g, = sports.games(LIVE_SCHEDULE, "183")                                                      # seen from Syracuse
+        self.assertEqual((sports.with_scores(g, LIVE_SUMMARY)["us"], sports.with_scores(g, LIVE_SUMMARY)["them"]), (14, 15))
+
+    def test_a_summary_that_does_not_have_both_scores_changes_nothing(self):
+        g, = sports.games(LIVE_SCHEDULE, "52")
+        half = copy.deepcopy(LIVE_SUMMARY); half["header"]["competitions"][0]["competitors"][0].pop("score")
+        for odd in (half, {}, {"header": {}}, {"header": {"competitions": []}}, None, [], "x"):
+            self.assertEqual(sports.with_scores(g, odd), g, odd)
+
+    def test_only_a_game_without_its_score_that_is_on_or_just_over_asks(self):
+        g, = sports.games(LIVE_SCHEDULE, "52")
+        self.assertTrue(sports.wants_score(g, g["start"] + 600))
+        self.assertFalse(sports.wants_score({**g, "us": 15, "them": 14}, g["start"] + 600))             # it has them
+        self.assertFalse(sports.wants_score({**g, "state": "pre"}, g["start"] - 600))                   # not begun
+        self.assertTrue(sports.wants_score({**g, "state": "post"}, g["start"] + 3 * 3600))              # just over, and the schedule hasn't caught up
+        self.assertFalse(sports.wants_score({**g, "state": "post"}, g["start"] + sports.STALE + 1))     # long over: never asked about for ever
+
+    def test_a_final_keeps_its_end_state_when_the_score_comes_from_the_summary(self):
+        g, = sports.games(LIVE_SCHEDULE, "52")
+        post = sports.with_scores({**g, "state": "post", "completed": True}, LIVE_SUMMARY)
+        self.assertEqual((post["done"], post["won"]), (True, True))
+        called_off = sports.with_scores({**g, "state": "post", "completed": False}, LIVE_SUMMARY)
+        self.assertEqual((called_off["done"], called_off["won"]), (False, None))                          # a game that did not finish is not a final
+
+    def test_the_drawn_screen_has_the_scores(self):
+        g = sports.with_scores(sports.games(LIVE_SCHEDULE, "52")[0], LIVE_SUMMARY)
+        s = sports.screen(FSU_BB, g, "live", g["start"] + 1800)
+        self.assertEqual((s["us"], s["them"], s["phase"]), (15, 14, "live"))
+
+
 class OnTheWall(unittest.TestCase):
     """The wall's own side: asking ESPN, keeping the answer, and carrying on when it can't."""
     ANSWERS = {("basketball", "195", "2"): BB_OHIO, ("basketball", "195", "3"): {"events": []}, ("basketball", "52", "2"): BB_FSU, ("basketball", "52", "3"): {"events": []},
                ("football", "195", "2"): FB_OHIO, ("football", "195", "3"): FB_OHIO_POST, ("football", "52", "2"): FB_FSU, ("football", "52", "3"): FB_FSU_POST}
 
     def wall(self, d, clock=NOW, **settings):
-        w, go = test_wall.InTurn.wall(self, d, **settings); w.clock = clock; self.dir = d; self.answers = dict(self.ANSWERS); self.asked = []; self.colors_asked = []
+        w, go = test_wall.InTurn.wall(self, d, **settings); w.clock = clock; self.dir = d; self.answers = dict(self.ANSWERS); self.asked = []; self.asked_summary = []; self.colors_asked = []
         return w, go
 
     def hear(self, w, fail=None, missing=()):
         """The wall's next look at ESPN. `fail` is a status or an error for every question; `missing` the parts of the season that are not there."""
         async def get(url, **kw):
+            if "/summary?" in url:                                           # one game's own page: the only place a game in progress has its score
+                self.asked_summary.append(url)
+                if fail == "timeout": raise asyncio.TimeoutError()
+                if fail: raise aiohttp.ClientResponseError(None, (), status=fail)
+                return summary(url.rsplit("=", 1)[1])
             if "/schedule" not in url:                                       # a team's own page, with its colours (as ESPN gave them, Dec 27 2026)
                 self.colors_asked.append(url.rsplit("/", 1)[1])
                 if fail == "timeout": raise asyncio.TimeoutError()
@@ -428,6 +491,11 @@ class OnTheWall(unittest.TestCase):
             if fail: raise aiohttp.ClientResponseError(None, (), status=fail)
             if (sport, team, kind) in missing: raise aiohttp.ClientResponseError(None, (), status=404)
             return self.answers[sport, team, kind]
+        w.src.get = get
+        return asyncio.run(w.src.scores())
+
+    def hear_with(self, w, get):
+        """A look at ESPN through this `get` instead of the usual one."""
         w.src.get = get
         return asyncio.run(w.src.scores())
 
@@ -553,10 +621,35 @@ class OnTheWall(unittest.TestCase):
             w, go = self.wall(d, show={"alert": False}); self.answers[("basketball", "195", "2")], id = on_now(BB_OHIO, "195"); self.hear(w)
             self.assertEqual(w.urgent(w.clock).id, id)
 
+    def test_a_live_game_gets_its_score_from_its_own_page_and_nothing_else_asks_for_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d, clock=OHIO_TIP - 600, show={"airport": False})
+            self.hear(w); self.assertEqual(self.asked_summary, [])                                   # nothing is on: no extra question
+            self.answers[("basketball", "195", "2")], id = on_now(BB_OHIO, "195", us=58, them=51)
+            w.clock += sports.BUSY; self.hear(w)
+            self.assertEqual(self.asked_summary, [f"{sports.BASE}/basketball/mens-college-basketball/summary?event={id}"])       # one, for the game that is on
+            g, = [g for g in w.games() if g["phase"] == "live"]; self.assertEqual((g["us"], g["them"]), (58, 51))
+            self.asked_summary.clear(); w.clock += sports.BUSY; self.hear(w); self.assertEqual(len(self.asked_summary), 1)          # and again at each look: the score moves
+
+    def test_when_the_game_page_fails_the_game_stays_on_the_wall_without_a_score_and_is_asked_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            w, go = self.wall(d, clock=OHIO_TIP - 600, show={"airport": False}); self.hear(w)
+            self.answers[("basketball", "195", "2")], id = on_now(BB_OHIO, "195", us=58, them=51)
+            w.clock += sports.BUSY
+            real = w.src.get
+            async def flaky(url, **kw):
+                if "/summary?" in url: raise asyncio.TimeoutError()
+                return await real(url, **kw)
+            w.src.get = flaky; self.assertEqual(self.hear_with(w, flaky), "1 on now")                 # the schedule still said it is on: no crash, no empty wall
+            g, = [g for g in w.games() if g["phase"] == "live"]; self.assertEqual((g["us"], g["them"]), (None, None))
+            w.src.get = real; w.clock += sports.BUSY; self.hear(w)
+            g, = [g for g in w.games() if g["phase"] == "live"]; self.assertEqual((g["us"], g["them"]), (58, 51))              # next look: the score is there
+
     def test_the_two_teams_of_one_game_make_one_screen(self):
         with tempfile.TemporaryDirectory() as d:
             w, go = self.wall(d)
-            a, _ = on_now(BB_OHIO, "195", us=40, them=44); b, _ = on_now(BB_FSU, "52", us=44, them=40)
+            a, ia = on_now(BB_OHIO, "195", us=40, them=44); b, ib = on_now(BB_FSU, "52", us=44, them=40)
+            LIVE["999"] = {**LIVE[ia], **LIVE[ib]}                       # the one game's summary has both teams
             for answer, id in ((a, "999"), (b, "999")):
                 next(e for e in answer["events"] if e["competitions"][0]["status"]["type"]["state"] == "in")["id"] = id
             self.answers[("basketball", "195", "2")], self.answers[("basketball", "52", "2")] = a, b
