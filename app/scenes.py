@@ -22,6 +22,14 @@ def compass_word(deg):
     return COMPASS[int((deg + 22.5) % 360 // 45)]
 
 
+BIG_Y, SUB_Y = 40, 52      # baselines of the big word and the small line under it on the tracked screen; far enough apart that the tail of a g or p stays clear of the small letters
+
+
+def _hm(at):
+    """The time with no AM/PM, for when there is no room for it."""
+    return clock(at).split()[0]
+
+
 def clock(at):
     s = time.strftime("%I:%M %p", time.localtime(at))
     return s.lstrip("0")
@@ -85,6 +93,11 @@ def _route(c, x, y, d):
 def _big(text, room, *names):
     """The largest of these fonts in which the text fits."""
     return next((n for n in names if width(text, n) <= room), names[-1])
+
+
+def _says(room, name, *options):
+    """The first of these wordings that fits; when none does, the last one, shortened with dots."""
+    return next((o for o in options if width(o, name) <= room), options[-1])
 
 
 # ---- planes -----------------------------------------------------------------------------------
@@ -173,34 +186,38 @@ def tracked(c, t, d, logos):
     c.text(x, 9, num, SMALL_LIGHT, SKY)
     # the way there
     a, b = d["from"]["code"], d["to"]["code"]
-    x0 = 2 + c.text(2, 24, a, SMALL, AMBER) + 5
-    x1 = W - 2 - c.text(W - 2, 24, b, SMALL, AMBER, "r") - 5
+    x0 = 2 + c.text(2, 23, a, SMALL, AMBER) + 5
+    x1 = W - 2 - c.text(W - 2, 23, b, SMALL, AMBER, "r") - 5
     p = 1 if status == "landed" else part or 0
     for i in range(x0, x1, 4):
-        c.d.rectangle((i, 20, i + 1, 20), fill=GREEN if (i - x0) / (x1 - x0) < p else DIM)
-    c.picture(plane(WHITE), int(x0 + (x1 - x0 - 13) * p), 15)
-    # when
+        c.d.rectangle((i, 19, i + 1, 19), fill=GREEN if (i - x0) / (x1 - x0) < p else DIM)
+    c.picture(plane(WHITE), int(x0 + (x1 - x0 - 13) * p), 14)
+    # when. The first wording is the full one; the shorter ones are for when the logo leaves little room.
+    img = logos.fit(d["logo"], 28, 26) if d.get("logo") else None
+    x = 34 if img else 2
+    room = W - x - 1
     if status == "cancelled":
         big, small, color = "Cancelled", "", RED
     elif status == "landed":
-        big, small, color = "Landed", f"at {clock(d['lands'])}" if d.get("lands") else "", GREEN
+        big, small, color = "Landed", _says(room, SMALL_LIGHT, f"at {clock(d['lands'])}", f"at {_hm(d['lands'])}") if d.get("lands") else "", GREEN
     elif part is not None:
-        big, small, color = (clock(d["lands"]), f"lands in {span(d['lands'] - now)}", WHITE) if d.get("lands") else ("In the air", "", GREEN)
+        big, color = (clock(d["lands"]), WHITE) if d.get("lands") else ("In the air", GREEN)
+        small = _says(room, SMALL_LIGHT, f"lands in {span(d['lands'] - now)}", f"in {span(d['lands'] - now)}") if d.get("lands") else ""
     elif d.get("taxi"):
-        big, small, color = "Departing", f"left the gate {clock(d['departs'])}", GREEN
+        big, color = "Departing", GREEN
+        small = _says(room, SMALL_LIGHT, f"left the gate {clock(d['departs'])}", f"left gate {clock(d['departs'])}", f"left gate {_hm(d['departs'])}")
     elif d.get("departs"):
         away = d["departs"] - now
         big, color = clock(d["departs"]), WHITE
-        small = f"leaves in {span(away)}" if away < 86400 else time.strftime("leaves %a, %b %-d", time.localtime(d["departs"]))
+        small = _says(room, SMALL_LIGHT, f"leaves in {span(away)}", f"in {span(away)}") if away < 86400 else \
+            _says(room, SMALL_LIGHT, time.strftime("leaves %a, %b %-d", time.localtime(d["departs"])), time.strftime("leaves %b %-d", time.localtime(d["departs"])))
         if away <= 0:
             small, color = "due to leave", AMBER
     else:
         big, small, color = (d.get("day") or "Soon").capitalize(), "", WHITE
-    img = logos.fit(d["logo"], 28, 26) if d.get("logo") else None
-    x = 34 if img else 2
     c.picture(img, 1, 27, 29, 26)
-    c.text(x, 41, big, _big(big, W - x - 2, BIG, MEDIUM), color)
-    c.text(x, 51, small, SMALL_LIGHT, SOFT, room=W - x)
+    c.text(x, BIG_Y, big, _big(big, W - x - 2, BIG, MEDIUM), color)
+    c.text(x, SUB_Y, small, SMALL_LIGHT, SOFT, room=room)
     # last line: what matters now, one thing after the other when it doesn't fit
     there, notes = part is not None or status == "landed", []
     if (d.get("late") or 0) >= 10:
