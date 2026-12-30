@@ -202,7 +202,8 @@ def tracked(c, t, d, logos):
         big, small, color = "Landed", _says(room, SMALL_LIGHT, f"at {clock(d['lands'])}", f"at {_hm(d['lands'])}") if d.get("lands") else "", GREEN
     elif part is not None:
         big, color = (clock(d["lands"]), WHITE) if d.get("lands") else ("In the air", GREEN)
-        small = _says(room, SMALL_LIGHT, f"lands in {span(d['lands'] - now)}", f"in {span(d['lands'] - now)}") if d.get("lands") else ""
+        at = d.get("near")
+        small = _says(room, SMALL_LIGHT, f"over {at}", at, at.removesuffix(" Ocean"), at.split(",")[0]) if at else ""
     elif d.get("taxi"):
         big, color = "Departing", GREEN
         small = _says(room, SMALL_LIGHT, f"left the gate {clock(d['departs'])}", f"left gate {clock(d['departs'])}", f"left gate {_hm(d['departs'])}")
@@ -217,27 +218,32 @@ def tracked(c, t, d, logos):
         big, small, color = (d.get("day") or "Soon").capitalize(), "", WHITE
     c.picture(img, 1, 27, 29, 26)
     c.text(x, BIG_Y, big, _big(big, W - x - 2, BIG, MEDIUM), color)
-    c.text(x, SUB_Y, small, SMALL_LIGHT, SOFT, room=room)
+    if small:
+        c.text(x, SUB_Y, small, SMALL_LIGHT, SOFT, room=room)
     # last line: what matters now, one thing after the other when it doesn't fit
     there, notes = part is not None or status == "landed", []
+    if part is not None and d.get("lands"):
+        notes.append((f"lands in {span(d['lands'] - now)}", WHITE))
     if (d.get("late") or 0) >= 10:
         notes.append((f"{round(d['late'])} min late", RED))
     elif status != "cancelled" and (d.get("live") or d.get("departs") and not there and d.get("live") is not False):
         notes.append(("on time", GREEN))        # (live False: added on the page and FlightAware has not said, so nothing is claimed)
-    if d.get("to_gate" if there else "gate"):
-        notes.append((f"gate {d['to_gate' if there else 'gate']}", AMBER))
-    if there and d.get("belt"):
-        notes.append((f"bags at {d['belt']}", AMBER))
-    if part is not None and d.get("alt"):
-        notes.append((f"{d['alt']:,} ft", SOFT))
-    pages, line, w = [], [], 0
-    for n in notes or [(f"{d['from']['city']} to {d['to']['city']}", SOFT)]:
-        if line and w + width(n[0], SMALL) > W - 4:
+    # height and speed always have a page of their own
+    air = [(f"{d['alt']:,} ft", SOFT)] if part is not None and d.get("alt") else []
+    if part is not None and d.get("speed"):
+        air.append((f"{d['speed']} mph", SOFT))
+    pages = []
+    for group in (notes, air):
+        line, w = [], 0
+        for n in group:
+            if line and w + width(n[0], SMALL) > W - 4:
+                pages.append(line)
+                line, w = [], 0
+            line.append(n)
+            w += width(n[0], SMALL) + 8
+        if line:
             pages.append(line)
-            line, w = [], 0
-        line.append(n)
-        w += width(n[0], SMALL) + 8
-    pages.append(line)
+    pages = pages or [[(f"{d['from']['city']} to {d['to']['city']}", SOFT)]]
     c.moving = len(pages) > 1
     x = 2
     for text, color in pages[int(t / 3.5) % len(pages)]:
@@ -257,9 +263,7 @@ def pickup(c, t, d, logos):
         c.moving = t < 8.2
     c.text(7, 27, big, _big(big, W - 9, LARGE, BIG, MEDIUM, SEMI, SMALL), WHITE, room=W - 8)
     c.text(7, 40, ("landed " if d.get("status") == "landed" else "lands ") + clock(d["lands"]), SMALL, SOFT)
-    bits = [f"gate {d['to_gate']}"] if d.get("to_gate") else []
-    if d.get("belt"):
-        bits.append(f"bags at {d['belt']}")
+    bits = []
     if (d.get("late") or 0) >= 10:
         bits.append(f"{round(d['late'])} min late")
     c.scroll(7, 51, W - 9, " · ".join(bits) or f"from {d['from']['city']}", SMALL_LIGHT, SOFT, t)
