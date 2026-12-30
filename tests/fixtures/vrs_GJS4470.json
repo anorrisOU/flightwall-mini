@@ -1,0 +1,42 @@
+{
+    "callsign": "GJS4470",
+    "number": "4470",
+    "airline_code": "GJS",
+    "airport_codes": "KCVG-KEWR-KBGR",
+    "_airport_codes_iata": "CVG-EWR-BGR",
+    "_airports": [
+        {
+            "name": "Cincinnati Northern Kentucky International Airport",
+            "icao": "KCVG",
+            "iata": "CVG",
+            "location": "Cincinnati",
+            "countryiso2": "US",
+            "lat": 39.048801,
+            "lon": -84.667801,
+            "alt_feet": 896.0,
+            "alt_meters": 273.1
+        },
+        {
+            "name": "Newark Liberty International Airport",
+            "icao": "KEWR",
+            "iata": "EWR",
+            "location": "Newark",
+            "countryiso2": "US",
+            "lat": 40.692501,
+            "lon": -74.168701,
+            "alt_feet": 18.0,
+            "alt_meters": 5.49
+        },
+        {
+            "name": "Bangor International Airport",
+            "icao": "KBGR",
+            "iata": "BGR",
+            "location": "Bangor",
+            "countryiso2": "US",
+            "lat": 44.8074,
+            "lon": -68.828102,
+            "alt_feet": 192.0,
+            "alt_meters": 58.52
+        }
+    ]
+}

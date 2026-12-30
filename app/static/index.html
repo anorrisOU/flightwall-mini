@@ -69,6 +69,12 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 0}
 form label{display:grid;gap:5px;font-size:14px;color:var(--soft);min-width:0}
 form label .in{font-size:16px;color:var(--ink)}
 form .wide{grid-column:1/-1}
+form input[type=date]{display:block;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:left}
+form input[type=date]::-webkit-date-and-time-value{text-align:left}
+.legs{border:0;margin:6px 0 0;padding:0;display:grid;gap:10px;min-width:0}.legs legend{font-size:14px;color:var(--soft);padding:0 0 8px}
+.legs label.leg{display:flex;align-items:center;gap:12px;min-height:48px;background:var(--field);border-radius:10px;padding:10px 14px;color:var(--ink);font-size:16px}
+.legs label.leg input{accent-color:var(--amber);flex:none;width:20px;height:20px;margin:0}.legs label.leg span{margin-left:auto;font-size:14px;color:var(--soft);text-align:right}
+.legs .note{margin:2px 0 0}
 #hours{padding:0 0 16px;margin:0;border-bottom:1px solid var(--line)}
 .err{color:var(--red);font-size:14px;margin:0}
 .err:empty{display:none}
@@ -142,7 +148,8 @@ details[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
   <h2>Followed flights</h2><div class="list" id="flightList"></div>
   <h2>Follow a flight</h2>
   <form id="add"><label>Who is on it<input class="in" name="who" maxlength="24" autocomplete="off" placeholder="Sarah" required></label><label>Flight number<input class="in" name="flight" placeholder="DL225" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
-  <label class="wide">Day it leaves<input class="in" type="date" name="date" required></label><p class="err wide" id="flightErr" role="alert"></p><button class="btn main wide">Follow</button></form>
+  <label class="wide">Day it leaves<input class="in" type="date" name="date" required></label><fieldset class="wide legs" id="legPick" hidden><legend>Which leg?</legend><div id="legList"></div></fieldset>
+  <p class="err wide" id="flightErr" role="alert"></p><button class="btn main wide">Follow</button></form>
   <p class="note" id="pickNote"></p>
 </section>
 
@@ -314,8 +321,24 @@ fetch("/api/people").then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>$("n
 
 /* ---- flights ---- */
 const f=$("add"), today=new Date(); f.date.value=new Date(today-today.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const WORDS={air:"in the air",landed:"landed",soon:"coming up",cancelled:"cancelled"}, hm=s=>s?new Date(s*1e3).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+let legs=[];
+function showLegs(list,pick,timetable){
+  legs=list||[]; $("legPick").hidden=legs.length<2; if(legs.length<2){$("legList").replaceChildren();return}
+  $("legList").replaceChildren(...legs.map((l,i)=>el("label",{className:"leg"},el("input",{type:"radio",name:"leg",value:i,checked:i===pick,required:true}),`${l.from} to ${l.to}`,
+    el("span",{textContent:[l.departs&&`leaves ${hm(l.departs)}`,WORDS[l.state]].filter(Boolean).join(", ")}))),
+    ...(timetable?[]:[el("p",{className:"note",textContent:"These come from route lists, not that day's schedule, and can be out of date. A FlightAware key (Connections) gives the real schedule."})]))}
+async function findLegs(){
+  showLegs([]); $("flightErr").textContent=""; const n=f.flight.value.trim(), d=f.date.value, asked=n+d; if(!n||!d)return;
+  try{const r=await fetch(`/api/flights/legs?flight=${encodeURIComponent(n)}&date=${d}`), j=await r.json().catch(()=>({}));
+    if(asked!==f.flight.value.trim()+f.date.value)return;     // typed on meanwhile
+    if(!r.ok)throw new Error(j.error||"The legs couldn't be loaded."); showLegs(j.legs,j.pick,j.timetable)}catch(x){$("flightErr").textContent=x.message}}
+f.flight.onchange=f.date.onchange=findLegs;
 f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");$("flightErr").textContent="";b.disabled=true;
-  try{update(await send("POST","/api/flights",{who:f.who.value,flight:f.flight.value,date:f.date.value}));toast(`Following ${f.flight.value.toUpperCase()}`);f.who.value=f.flight.value=""}catch(x){$("flightErr").textContent=x.message}b.disabled=false};
+  try{
+    const i=f.querySelector("input[name=leg]:checked")?.value, leg=i==null?undefined:{from:legs[i].from,to:legs[i].to};
+    update(await send("POST","/api/flights",{who:f.who.value,flight:f.flight.value,date:f.date.value,leg}));toast(`Following ${f.flight.value.toUpperCase()}`);f.who.value=f.flight.value="";showLegs([])
+  }catch(x){$("flightErr").textContent=x.message; if(/legs that day/.test(x.message))findLegs()}b.disabled=false};
 
 /* ---- connections, in plain words. need: what is missing before it can work ---- */
 const day=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});

@@ -186,10 +186,14 @@ def tracked(c, t, d, logos):
         big, small, color = "Landed", f"at {clock(d['lands'])}" if d.get("lands") else "", GREEN
     elif part is not None:
         big, small, color = (clock(d["lands"]), f"lands in {span(d['lands'] - now)}", WHITE) if d.get("lands") else ("In the air", "", GREEN)
+    elif d.get("taxi"):
+        big, small, color = "Departing", f"left the gate {clock(d['departs'])}", GREEN
     elif d.get("departs"):
         away = d["departs"] - now
         big, color = clock(d["departs"]), WHITE
         small = f"leaves in {span(away)}" if away < 86400 else time.strftime("leaves %a, %b %-d", time.localtime(d["departs"]))
+        if away <= 0:
+            small, color = "due to leave", AMBER
     else:
         big, small, color = (d.get("day") or "Soon").capitalize(), "", WHITE
     img = logos.fit(d["logo"], 28, 26) if d.get("logo") else None
@@ -201,8 +205,8 @@ def tracked(c, t, d, logos):
     there, notes = part is not None or status == "landed", []
     if (d.get("late") or 0) >= 10:
         notes.append((f"{round(d['late'])} min late", RED))
-    elif d.get("departs") and not there and status != "cancelled":
-        notes.append(("on time", GREEN))
+    elif status != "cancelled" and (d.get("live") or d.get("departs") and not there and d.get("live") is not False):
+        notes.append(("on time", GREEN))        # (live False: added on the page and FlightAware has not said, so nothing is claimed)
     if d.get("to_gate" if there else "gate"):
         notes.append((f"gate {d['to_gate' if there else 'gate']}", AMBER))
     if there and d.get("belt"):

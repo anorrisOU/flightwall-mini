@@ -15,7 +15,7 @@ from dataclasses import replace
 from aiohttp import WSMsgType, web
 from PIL import Image
 
-from . import airport, alerts, feed, forecast, samples, santa, scenes, sports
+from . import airport, alerts, feed, forecast, legs, samples, santa, scenes, sports
 from .draw import H, W, Canvas, rgb565
 from .logos import Logos
 from .snow import LASTS, snowfall
@@ -627,26 +627,63 @@ async def people(request):
     return web.json_response([{"user": u["username"], "name": wall.settings["names"].get(u["username"], ""), "plex": u.get("friendly_name")} for u in d if u.get("is_active") and u.get("username") not in ("Local", None)])
 
 
+FLIGHT = re.compile(r"([A-Z]{2,3}|[A-Z]\d|\d[A-Z])\d{1,4}[A-Z]?")
+
+
+def flight_and_day(text, date):
+    """The number and the day as the page typed them, or the sentence to tell it what is wrong."""
+    number = re.sub(r"[\s-]", "", str(text or "").upper())
+    if not FLIGHT.fullmatch(number):
+        return None, None, "That doesn't look like a flight number. Try something like DL225."
+    try:
+        return number, datetime.date.fromisoformat(str(date)), None
+    except ValueError:
+        return number, None, "Pick the day it leaves."
+
+
+@routes.get("/api/flights/legs")
+async def flight_legs(request):
+    """The legs a flight number flies on a day, for the page to choose from, and the one it would follow."""
+    number, day, wrong = flight_and_day(request.query.get("flight"), request.query.get("date"))
+    if wrong:
+        return web.json_response({"error": wrong}, status=400)
+    try:
+        options = await wall.src.legs_on(number, day)
+    except Exception:
+        return web.json_response({"error": "The route service didn't answer. Try again in a minute."}, status=502)
+    if not options:
+        return web.json_response({"error": f"No route found for {number}."}, status=404)
+    now = time.time()
+    return web.json_response({"legs": legs.say(options, now), "pick": legs.suggest(options, now), "timetable": any(o.get("departs") for o in options)})
+
+
 @routes.post("/api/flights")
 async def add_flight(request):
     b, path = await request.json(), os.path.join(DATA, "flights.json")
-    who, number = str(b.get("who") or "").strip()[:24], re.sub(r"[\s-]", "", str(b.get("flight") or "").upper())
+    who = str(b.get("who") or "").strip()[:24]
     if not who:
         return web.json_response({"error": "Who is flying?"}, status=400)
-    if not re.fullmatch(r"([A-Z]{2,3}|[A-Z]\d|\d[A-Z])\d{1,4}[A-Z]?", number):
-        return web.json_response({"error": "That doesn't look like a flight number. Try something like DL225."}, status=400)
+    number, day, wrong = flight_and_day(b.get("flight"), b.get("date"))
+    if wrong:
+        return web.json_response({"error": wrong}, status=400)
     try:
-        day = datetime.date.fromisoformat(str(b.get("date")))
-    except ValueError:
-        return web.json_response({"error": "Pick the day it leaves."}, status=400)
-    try:
-        r = await wall.src.route(number)
+        options = await wall.src.legs_on(number, day)
     except Exception:
         return web.json_response({"error": "The route service didn't answer. Try again in a minute."}, status=502)
-    if not r:
+    if not options:
         return web.json_response({"error": f"No route found for {number}."}, status=404)
+    want = b.get("leg")
+    if isinstance(want, dict):
+        chosen = next((o for o in options if (o["from"]["code"], o["to"]["code"]) == (want.get("from"), want.get("to"))), None)
+        if not chosen:
+            return web.json_response({"error": f"{number} doesn't fly {want.get('from')} to {want.get('to')} that day."}, status=400)
+    elif len(options) > 1:
+        now = time.time()
+        return web.json_response({"error": f"{number} flies {len(options)} legs that day. Pick the one to follow.", "legs": legs.say(options, now), "pick": legs.suggest(options, now)}, status=409)
+    else:
+        chosen = options[0]
     flights = [f for f in wall.load(path, []) if f.get("date", "") >= str(datetime.date.today() - datetime.timedelta(days=7))]
-    flights.append({"id": f"{int(time.time() * 1000):x}", "who": who, "flight": number, "date": str(day), "way": f"{r['from']['code']} to {r['to']['code']}"})
+    flights.append({"id": f"{int(time.time() * 1000):x}", "who": who, "flight": number, "date": str(day), "way": f"{chosen['from']['code']} to {chosen['to']['code']}", "from": chosen["from"], "to": chosen["to"], **({"departs": chosen["departs"]} if chosen.get("departs") else {}), **({"callsign": chosen["callsign"]} if chosen.get("callsign") else {})})
     wall.save(path, flights[-40:])
     await wall.src.people()
     await wall.tell()

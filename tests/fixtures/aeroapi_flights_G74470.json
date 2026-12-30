@@ -1,0 +1,14 @@
+{
+  "_note": "SHAPE ONLY: written by hand from FlightAware's documented /flights/{ident} answer (field names as the repo's airport.py already reads them), because no AeroAPI key was available when this was built. Re-record with a real key: curl -H 'x-apikey: KEY' 'https://aeroapi.flightaware.com/aeroapi/flights/GJS4470?start=...&end=...' and trim.",
+  "flights": [
+    {"ident": "GJS4470", "ident_icao": "GJS4470", "ident_iata": "G74470", "fa_flight_id": "GJS4470-1767000000-fa-0001", "cancelled": false, "status": "Arrived / Gate Arrival", "progress_percent": 100, "registration": "N567GJ",
+     "origin": {"code": "KCVG", "code_iata": "CVG", "city": "Cincinnati", "timezone": "America/New_York"}, "destination": {"code": "KEWR", "code_iata": "EWR", "city": "Newark", "timezone": "America/New_York"},
+     "scheduled_out": "2026-12-29T10:05:00Z", "estimated_out": "2026-12-29T10:05:00Z", "actual_out": "2026-12-29T10:11:00Z", "scheduled_off": "2026-12-29T10:20:00Z", "estimated_off": "2026-12-29T10:24:00Z", "actual_off": "2026-12-29T10:24:00Z",
+     "scheduled_on": "2026-12-29T12:00:00Z", "estimated_on": "2026-12-29T12:04:00Z", "actual_on": "2026-12-29T12:04:00Z", "scheduled_in": "2026-12-29T12:10:00Z", "estimated_in": "2026-12-29T12:11:00Z", "actual_in": "2026-12-29T12:11:00Z"},
+    {"ident": "GJS4470", "ident_icao": "GJS4470", "ident_iata": "G74470", "fa_flight_id": "GJS4470-1767000000-fa-0002", "cancelled": false, "status": "En Route / On Time", "progress_percent": 40, "registration": "N567GJ",
+     "origin": {"code": "KEWR", "code_iata": "EWR", "city": "Newark", "timezone": "America/New_York"}, "destination": {"code": "KBGR", "code_iata": "BGR", "city": "Bangor", "timezone": "America/New_York"},
+     "scheduled_out": "2026-12-29T13:30:00Z", "estimated_out": "2026-12-29T13:48:00Z", "actual_out": "2026-12-29T13:48:00Z", "scheduled_off": "2026-12-29T13:45:00Z", "estimated_off": "2026-12-29T13:58:00Z", "actual_off": "2026-12-29T13:58:00Z",
+     "scheduled_on": "2026-12-29T15:00:00Z", "estimated_on": "2026-12-29T15:05:00Z", "actual_on": null, "scheduled_in": "2026-12-29T15:10:00Z", "estimated_in": "2026-12-29T15:10:00Z", "actual_in": null}
+  ],
+  "links": null, "num_pages": 1
+}

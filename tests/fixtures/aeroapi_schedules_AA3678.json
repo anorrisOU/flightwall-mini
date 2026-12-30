@@ -1,0 +1,14 @@
+{
+  "_note": "SHAPE ONLY: written by hand from FlightAware's documented GET /schedules/{date_start}/{date_end} answer (field names from its OpenAPI file), no key was at hand. The airports and local times follow what flightview.com showed for AA3678 on 5 Jan 2027 (ORD 08:30 and BDL 12:27); the codeshare repeat and the other-day row are made up to test them. Re-record with a real key.",
+  "links": null, "num_pages": 1,
+  "scheduled": [
+    {"ident": "AA3678", "ident_icao": "AAL3678", "ident_iata": "AA3678", "actual_ident": "ENY3678", "actual_ident_icao": "ENY3678", "actual_ident_iata": "MQ3678", "aircraft_type": "E75L", "fa_flight_id": null,
+     "origin": "KORD", "origin_icao": "KORD", "origin_iata": "ORD", "destination": "KBDL", "destination_icao": "KBDL", "destination_iata": "BDL", "scheduled_out": "2027-01-05T14:30:00Z", "scheduled_in": "2027-01-05T16:55:00Z"},
+    {"ident": "ENY3678", "ident_icao": "ENY3678", "ident_iata": "MQ3678", "actual_ident": null, "actual_ident_icao": null, "actual_ident_iata": null, "aircraft_type": "E75L", "fa_flight_id": null,
+     "origin": "KORD", "origin_icao": "KORD", "origin_iata": "ORD", "destination": "KBDL", "destination_icao": "KBDL", "destination_iata": "BDL", "scheduled_out": "2027-01-05T14:30:00Z", "scheduled_in": "2027-01-05T16:55:00Z"},
+    {"ident": "AA3678", "ident_icao": "AAL3678", "ident_iata": "AA3678", "actual_ident": "ENY3678", "actual_ident_icao": "ENY3678", "actual_ident_iata": "MQ3678", "aircraft_type": "E75L", "fa_flight_id": null,
+     "origin": "KBDL", "origin_icao": "KBDL", "origin_iata": "BDL", "destination": "KORD", "destination_icao": "KORD", "destination_iata": "ORD", "scheduled_out": "2027-01-05T17:27:00Z", "scheduled_in": "2027-01-05T19:45:00Z"},
+    {"ident": "AA3678", "ident_icao": "AAL3678", "ident_iata": "AA3678", "actual_ident": "ENY3678", "actual_ident_icao": "ENY3678", "actual_ident_iata": "MQ3678", "aircraft_type": "E75L", "fa_flight_id": null,
+     "origin": "KORD", "origin_icao": "KORD", "origin_iata": "ORD", "destination": "KBDL", "destination_icao": "KBDL", "destination_iata": "BDL", "scheduled_out": "2027-01-06T14:30:00Z", "scheduled_in": "2027-01-06T16:55:00Z"}
+  ]
+}
