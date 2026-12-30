@@ -19,6 +19,7 @@ from .times import parse, when
 
 API = "https://aeroapi.flightaware.com/aeroapi"
 MOST = 900              # questions a month: $4.50 of the $5 that are free
+SCHEDULE_COST = 4       # a look at the airlines' schedules costs $0.02 a page, four times a flight lookup
 PRICE, CHECK = 0.005, 6 * 3600      # what one costs, and how often we compare our count with theirs
 FROM, TO, EVERY = 7, 20, 3600      # the whole day in the morning, then updates between these hours, this often at most
 PAGES = 4               # for a whole day; a small airport needs two, and a big one shows only its next flights anyway
@@ -80,6 +81,20 @@ class NoKey(Exception):
     """FlightAware doesn't take the key."""
 
 
+def as_flights(rows):
+    """FlightAware's published schedule (one row per ident, codeshares repeated) in the shape of its flight lookup, one row per flight.
+    The call sign is the operator's own (ENY3678 for AA3678 flown by Envoy)."""
+    seen, out = set(), []
+    for r in rows:
+        key = (r.get("origin_iata"), r.get("destination_iata"), r.get("scheduled_out"))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"ident_icao": r.get("actual_ident_icao") or r.get("ident_icao"), "fa_flight_id": r.get("fa_flight_id"), "origin": {"code_iata": r.get("origin_iata")},
+                    "destination": {"code_iata": r.get("destination_iata")}, "scheduled_out": r.get("scheduled_out"), "scheduled_in": r.get("scheduled_in")})
+    return out
+
+
 class Airport:
     def __init__(self, src):
         self.src, self.state = src, src.state
@@ -87,6 +102,7 @@ class Airport:
         self.path = os.path.join(src.data, "aeroapi.json")
         self.key = src.read("aeroapi.json", {}).get("key")
         self.asks = "" if self.key else "key"
+        self.now = lambda: datetime.datetime.now(datetime.timezone.utc)
         self.craft = {}         # planes near the airport at the last look
         self.landing = []
         self.db = src.store.db
@@ -271,6 +287,42 @@ class Airport:
             self.table["whole"][side], self.table["pages"][side] = str(datetime.date.today()), had
         self.table["zone"] = next((r[k]["timezone"] for r in rows for k in (("destination",) if side == "in" else ("origin",)) if (r.get(k) or {}).get("timezone")), self.table.get("zone"))
         self.keep()
+
+    async def flights_of(self, ident, day, schedules=True):
+        """Every flight of this number that leaves on this day, as FlightAware has them. None when there is no key or no allowance left.
+        FlightAware's flight lookup only reaches 10 days back and 2 days ahead (and costs one question); a day beyond that is asked of
+        the airlines' published schedules instead (up to a year ahead, but four questions, and only what is scheduled: no delays or status)."""
+        if not self.key or self.used() >= MOST:
+            return None
+        month = time.strftime("%Y-%m", time.gmtime())
+        if self.table.get("month") != month:
+            self.table.update(month=month, used=0)
+        lo = datetime.datetime.combine(day, datetime.time.min).astimezone()
+        hi = datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time.min).astimezone()
+        iso = lambda t: t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now = self.now()
+        scheduled = hi > now + datetime.timedelta(days=2) or lo < now - datetime.timedelta(days=9)
+        number = re.fullmatch(r"([A-Z]{2,3}|[A-Z]\d|\d[A-Z])(\d{1,4})[A-Z]?", ident)
+        if scheduled and (not number or not schedules):
+            return None
+        self.table["used"] = self.used() + (SCHEDULE_COST if scheduled else 1)
+        self.keep()
+        if scheduled:
+            url, params = f"{API}/schedules/{iso(lo)}/{iso(hi)}", {"airline": number[1], "flight_number": int(number[2])}
+        else:
+            url, params = f"{API}/flights/{ident}", {"start": iso(lo), "end": iso(hi)}
+        async with self.src.http.get(url, params=params, headers={"x-apikey": self.key}) as r:
+            if r.status in (401, 403):
+                return None
+            r.raise_for_status()
+            body = await r.json(content_type=None)
+        rows = as_flights(body.get("scheduled") or []) if scheduled else body.get("flights") or []
+        out = []
+        for r in rows:
+            t = next((x for n in ("scheduled_out", "scheduled_off", "estimated_out", "estimated_off") if (x := parse(r.get(n)))), None)
+            if t and lo <= t < hi:
+                out.append(r)
+        return out
 
     def keep(self):
         path = os.path.join(self.src.data, "timetable.json")

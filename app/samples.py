@@ -8,6 +8,8 @@ JFK = {"code": "JFK", "city": "New York", "lat": 40.64, "lon": -73.78}
 BOS = {"code": "BOS", "city": "Boston", "lat": 42.36, "lon": -71.01}
 CDG = {"code": "CDG", "city": "Paris", "lat": 49.01, "lon": 2.55}
 DCA = {"code": "DCA", "city": "Washington", "lat": 38.85, "lon": -77.04}
+ORD = {"code": "ORD", "city": "Chicago", "lat": 41.98, "lon": -87.90}
+BDL = {"code": "BDL", "city": "Hartford", "lat": 41.94, "lon": -72.68}
 
 
 BOOKS = [("Project Hail Mary", "Andy Weir", "Chapter 12"), ("The Fellowship of the Ring", "J.R.R. Tolkien", "A Long-expected Party"), ("Frankenstein", "Mary Shelley", "Letter 1")]
@@ -37,7 +39,10 @@ def make(name, titles=(), books=(), code="BOS"):
                 ("rare", {**up, "why": "First one ever here", "type_name": "Airbus A380", "logo": "airline:BAW", "airline": "British Airways", "number": "BA213", "from": LHR, "to": BOS})]
     if name == "tracked":
         return [("tracked", {"who": "Sarah", "logo": "airline:DAL", "number": "DL225", "type_name": "Airbus A330-900", "from": CDG, "to": BOS, "part": 0.62, "lands": now + 9900, "alt": 38000, "speed": 521, "now": now, "late": 24}),
-                ("tracked", {"who": "Mom & Dad", "logo": "airline:JBU", "number": "B6419", "type_name": "Airbus A220", "from": BOS, "to": DCA, "departs": now + 11400, "gate": "C21", "now": now})]
+                ("tracked", {"who": "Mom & Dad", "logo": "airline:JBU", "number": "B6419", "type_name": "Airbus A220", "from": BOS, "to": DCA, "departs": now + 11400, "gate": "C21", "now": now}),
+                ("tracked", {"who": "Alex", "logo": "airline:AAL", "number": "AA3678", "from": ORD, "to": BDL, "departs": now + 2400, "late": 25, "gate": "H11", "live": True, "now": now}),
+                ("tracked", {"who": "Alex", "logo": "airline:AAL", "number": "AA3678", "from": ORD, "to": BDL, "departs": now - 7200, "lands": now - 600, "status": "landed", "late": 4, "to_gate": "B6", "live": True, "now": now}),
+                ("tracked", {"who": "Alex", "logo": "airline:AAL", "number": "AA3678", "from": ORD, "to": BDL, "departs": now - 120, "taxi": True, "live": True, "now": now})]
     if name == "pickup":
         return [("pickup", {"who": "Sarah", "number": "AA5482", "from": DCA, "to": BOS, "lands": now + 1860, "leave_at": now + 1000, "part": 0.71, "to_gate": "7", "belt": "2", "now": now})]
     if name == "started":

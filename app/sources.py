@@ -10,7 +10,7 @@ import time
 
 import aiohttp
 
-from . import alerts, forecast, planes, sports
+from . import alerts, forecast, legs, planes, sports
 from .airport import Airport
 from .cards import cards
 from .geo import bearing, flown, miles, on_the_way
@@ -113,6 +113,8 @@ class Sources:
         self.here = {}           # app -> what had arrived at the last look
         self.library = []
         self.radar_line, self.radar_last = asyncio.Lock(), 0
+        self.legs_cache = {}        # (flight number, day) -> (when asked, legs)
+        self.live_cache = {}        # id of a followed flight -> what FlightAware said last, and when
         self.stories = Stories(self)
         self.airport = Airport(self)
         state.weather = self.read("weather.json", {})
@@ -249,16 +251,44 @@ class Sources:
         return route
 
     @staticmethod
-    def leg(route, lat, lon, alt=None):
+    def leg(route, lat, lon, alt=None, track=None):
         """The part of the route this plane can be on, or None: route lists are often out of date.
-        A low airliner is landing or taking off, so one end of its leg has to be close by."""
+        A low airliner is landing or taking off, so one end of its leg has to be close by.
+        Where two legs both fit (they meet at an airport), the one the plane is pointing toward wins."""
+        fits = []
         for a, b in route.get("legs") or [[route["from"], route["to"]]]:
             if not on_the_way(a, b, lat, lon):
                 continue
             if alt is not None and alt < 9000 and min(miles(x["lat"], x["lon"], lat, lon) for x in (a, b)) > 45:
                 continue
-            return {**route, "from": a, "to": b}
-        return None
+            fits.append((a, b))
+        if not fits:
+            return None
+        off = lambda ab: abs((track - bearing(lat, lon, ab[1]["lat"], ab[1]["lon"]) + 180) % 360 - 180)
+        a, b = fits[0] if track is None or len(fits) == 1 else min(fits, key=off)
+        return {**route, "from": a, "to": b}
+
+    async def legs_on(self, number, day):
+        """The legs this flight number flies on that day, to choose from: that day's flights from the timetable when there is a key
+        (they come with times, so the one in the air can be told), else the legs of the route. Asked again only after ten minutes."""
+        key = (number, str(day))
+        hit = self.legs_cache.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        route = await self.route(number)
+        known = (route or {}).get("legs") or []
+        rows = None
+        try:
+            # the number as it is sold first: AA3678 may be flown by Envoy as ENY3678, and the route lists only know the call sign of the big airline
+            for ident in dict.fromkeys([number, route and route["callsign"]]):
+                rows = ident and await self.airport.flights_of(ident, day)
+                if rows:
+                    break
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            rows = None
+        out = (rows and legs.options(rows, known)) or legs.plain(known)
+        self.legs_cache[key] = (time.time(), out)
+        return out
 
     async def sky(self):
         # We ask for everything around the airport and pick what is over the house here,
@@ -288,7 +318,7 @@ class Sources:
                 r = await self.route(callsign)
                 if r:
                     p.update(airline=r["airline"], number=r["number"])
-                    r = self.leg(r, a["lat"], a["lon"], alt)
+                    r = self.leg(r, a["lat"], a["lon"], alt, p["track"])
                     if r:
                         p.update({"from": r["from"], "to": r["to"]})
                 # the timetable of the airport knows better: regional airlines fly under the number of a big one
@@ -324,6 +354,8 @@ class Sources:
         on = self.settings["show"]
         for f in self.state.people:
             same = p["callsign"] and p["callsign"] == f.get("callsign") or f.get("reg") and p["reg"] == f["reg"]
+            if same and (p.get("to") or {}).get("code") and (f.get("to") or {}).get("code") and p["to"]["code"] != f["to"]["code"]:
+                same = False        # the same number, but another leg of it
             if same and f.get("status") not in ("landed", "cancelled"):
                 if on["friend_overhead"] and self.once(("friend", p["hex"]), 3):
                     self.state.alert("friend_overhead", {**p, "who": f["who"], "number": f.get("number") or p.get("number"), "from": f["from"], "to": f["to"], "logo": f.get("logo") or p.get("logo")}, 16)
@@ -382,18 +414,31 @@ class Sources:
         for end in ("from", "to"):
             if f.get(end):
                 item[end] = f[end]
+        if f.get("callsign"):
+            item["callsign"] = f["callsign"]        # the one the plane really flies under, for a regional airline's flight sold under a big one's number
+        # added before legs could be chosen: the plane itself says which leg it is
+        maybe = r["legs"] if r and len(r.get("legs") or []) > 1 and not (f.get("from") and f.get("to")) else None
         if not item.get("from") or not item.get("to"):
             return None
         item["day"] = "TODAY" if day == today else "TOMORROW" if (day - today).days == 1 else day.strftime("%a %b %-d").upper()
         now = time.time()
+        flying = None
+        if f.get("id"):         # added on the page: no one else tells us when it leaves and lands
+            seen = await self.live(f, now)
+            if seen:
+                flying = seen.get("progress") if seen.get("flying") else None
+                item.update({k: v for k, v in seen.items() if k not in ("progress", "flying")})
+            item["live"] = bool(seen)
         starts = item.get("departs") or item["sort"]
         if item["status"] in ("landed", "cancelled"):
-            return item if now - (item.get("lands") or starts) < 3 * 3600 else None
+            return item if now - (item.get("lands") or starts) < 3600 else None        # an hour on the ground, then it goes
         if day <= today and (not item.get("departs") or now > item["departs"] - 1800):
-            await self.locate(item, now)
-        if item.get("lands") and now > item["lands"] + 1500 and item.get("part") is None:
+            await self.locate(item, now, maybe)
+        if flying is not None and item.get("part") is None:
+            item["part"] = flying       # up in the air, but the radar has not found it: FlightAware's own idea of how far
+        if item.get("lands") and now > item["lands"] + 1500 and item.get("part") is None and not item.get("live"):
             item["status"] = "landed"
-            if now - item["lands"] > 3 * 3600:
+            if now - item["lands"] > 3600:
                 return None
         elif day < today and item.get("part") is None and not item.get("lands"):
             return None
@@ -403,17 +448,45 @@ class Sources:
             item["pickup"] = f.get("pickup", True) and now > item["lands"] - 5400
         return item
 
-    async def locate(self, item, now):
-        """Find the plane itself, so this works without any airline data."""
+    async def live(self, f, now):
+        """FlightAware's view of the leg a followed flight was added with: times, delay, gates, landed. None without a key, for a day
+        its flight lookup does not reach (2 days ahead), or if it does not know the leg. One question each time, so: hourly while the
+        flight is more than 3 hours off, every 15 minutes after, and never again once it has landed or been cancelled."""
+        hit = self.live_cache.get(f["id"])
+        if hit and (hit["final"] or now - hit["at"] < hit["every"]):
+            return hit["data"]
+        day, data, rows = datetime.date.fromisoformat(f["date"]), (hit or {}).get("data"), None
+        try:
+            for ident in dict.fromkeys([re.sub(r"\s", "", f["flight"].upper()), f.get("callsign")]):
+                rows = ident and await self.airport.flights_of(ident, day, schedules=False)
+                row = rows and legs.match(rows, f["from"]["code"], f["to"]["code"])
+                if row:
+                    data = legs.live(row)
+                    break
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            pass
+        soon = data and data.get("departs") and data["departs"] - now < 3 * 3600 or data and data.get("flying")
+        self.live_cache[f["id"]] = {"at": now, "data": data, "final": bool(data and data.get("status")), "every": 900 if soon or not data else 3600}
+        return data
+
+    async def locate(self, item, now, maybe=None):
+        """Find the plane itself, so this works without any airline data. `maybe`: the legs it could be flying, when none was chosen."""
         where = f"registration/{item['reg']}" if item.get("reg") else f"callsign/{item['callsign']}" if item.get("callsign") else None
         if not where:
             return
         for a in (await self.radar(f"v2/{where}")).get("ac") or []:
-            if a.get("lat") is None or a.get("alt_baro") == "ground" or not on_the_way(item["from"], item["to"], a["lat"], a["lon"]):
+            if a.get("lat") is None or a.get("alt_baro") == "ground":
+                continue
+            if maybe:
+                pick = self.leg({"legs": maybe}, a["lat"], a["lon"], a.get("alt_baro"), a.get("track") or a.get("true_heading"))
+                if not pick:
+                    continue
+                item.update(**{"from": pick["from"], "to": pick["to"]})
+            elif not on_the_way(item["from"], item["to"], a["lat"], a["lon"]):
                 continue
             left, speed = miles(a["lat"], a["lon"], item["to"]["lat"], item["to"]["lon"]), (a.get("gs") or 0) * 1.15078
             item.update(part=flown(item["from"], item["to"], a["lat"], a["lon"]), alt=round((a.get("alt_baro") or 0) / 100) * 100, speed=round(speed), reg=a.get("r"), type_name=planes.name(a.get("t")))
-            if speed > 80:
+            if speed > 80 and not item.get("live"):        # FlightAware's own estimate is better than this one
                 item["lands"] = now + (left * 1.04 / max(speed, 250) * 3600) + 420
             return
 
