@@ -478,8 +478,11 @@ class Sources:
             return hit[1] if hit else None
         try:
             found = await over(self.get, user, lat, lon)
-        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError):
+            self.state.health["geonames"] = {"ok": True, "at": now, "note": found or "nothing there"}
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as e:
             found = None
+            why = str(e) if type(e) is ValueError else type(e).__name__      # never the address: it holds the username
+            self.state.health["geonames"] = {"ok": False, "at": now, "note": why}
         self.over_cache[number] = (now, found)
         return found
 

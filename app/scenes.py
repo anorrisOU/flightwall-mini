@@ -245,8 +245,14 @@ def tracked(c, t, d, logos):
             pages.append(line)
     pages = pages or [[(f"{d['from']['city']} to {d['to']['city']}", SOFT)]]
     c.moving = len(pages) > 1
-    x = 2
-    for text, color in pages[int(t / 3.5) % len(pages)]:
+    page, x = pages[int(t / 3.5) % len(pages)], 2
+    if air and page == air:        # as for a plane overhead: light letters, height bottom right, speed bottom left
+        if d.get("speed"):
+            c.text(2, 62, f"{d['speed']} mph", SMALL_LIGHT, SOFT)
+        if d.get("alt"):
+            c.text(W - 1, 62, f"{d['alt']:,} ft", SMALL_LIGHT, SOFT, "r")
+        return
+    for text, color in page:
         x += c.text(x, 62, text, SMALL, color, room=W - 4) + 8
 
 
