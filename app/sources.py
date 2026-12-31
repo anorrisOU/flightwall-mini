@@ -502,7 +502,7 @@ class Sources:
             elif not on_the_way(item["from"], item["to"], a["lat"], a["lon"]):
                 continue
             left, speed = miles(a["lat"], a["lon"], item["to"]["lat"], item["to"]["lon"]), (a.get("gs") or 0) * 1.15078
-            item.update(part=flown(item["from"], item["to"], a["lat"], a["lon"]), alt=round((a.get("alt_baro") or 0) / 100) * 100, speed=round(speed), reg=a.get("r"), type_name=planes.name(a.get("t")))
+            item.update(part=flown(item["from"], item["to"], a["lat"], a["lon"]), alt=round((a.get("alt_baro") or 0) / 100) * 100, speed=round(speed), climb=a.get("baro_rate") or a.get("geom_rate") or 0, reg=a.get("r"), type_name=planes.name(a.get("t")))
             item["near"] = await self.whats_under(item["number"], a["lat"], a["lon"], now)
             if speed > 80 and not item.get("live"):        # FlightAware's own estimate is better than this one
                 item["lands"] = now + (left * 1.04 / max(speed, 250) * 3600) + 420

@@ -22,7 +22,7 @@ def compass_word(deg):
     return COMPASS[int((deg + 22.5) % 360 // 45)]
 
 
-BIG_Y, SUB_Y = 40, 52      # baselines of the big word and the small line under it on the tracked screen; far enough apart that the tail of a g or p stays clear of the small letters
+BIG_Y, SUB_Y = 37, 49      # baselines of the big word and the small line under it on the tracked screen; far enough apart that the tail of a g or p stays clear of the small letters
 
 
 def _hm(at):
@@ -71,6 +71,11 @@ def _flies(c, y, d, color=AMBER, x=2, right=W - 1):
     if d.get("track") is not None:
         c.arrow(x + 4, y - 4, round(d["track"] / 45), color)
         end = x + 13 + c.text(x + 13, y, f"Flying {compass_word(d['track'])}", SMALL, color)
+    _height(c, y, d, end, right)
+
+
+def _height(c, y, d, end, right=W - 1):
+    """Height at the bottom right, with a triangle for climbing or descending when there is room after `end`."""
     if d.get("alt") is None:
         return
     text = f"{d['alt']:,} ft"
@@ -186,12 +191,12 @@ def tracked(c, t, d, logos):
     c.text(x, 9, num, SMALL_LIGHT, SKY)
     # the way there
     a, b = d["from"]["code"], d["to"]["code"]
-    x0 = 2 + c.text(2, 23, a, SMALL, AMBER) + 5
-    x1 = W - 2 - c.text(W - 2, 23, b, SMALL, AMBER, "r") - 5
+    x0 = 2 + c.text(2, 21, a, SMALL, AMBER) + 5
+    x1 = W - 2 - c.text(W - 2, 21, b, SMALL, AMBER, "r") - 5
     p = 1 if status == "landed" else part or 0
     for i in range(x0, x1, 4):
-        c.d.rectangle((i, 19, i + 1, 19), fill=GREEN if (i - x0) / (x1 - x0) < p else DIM)
-    c.picture(plane(WHITE), int(x0 + (x1 - x0 - 13) * p), 14)
+        c.d.rectangle((i, 17, i + 1, 17), fill=GREEN if (i - x0) / (x1 - x0) < p else DIM)
+    c.picture(plane(WHITE), int(x0 + (x1 - x0 - 13) * p), 12)
     # when. The first wording is the full one; the shorter ones are for when the logo leaves little room.
     img = logos.fit(d["logo"], 28, 26) if d.get("logo") else None
     x = 34 if img else 2
@@ -216,7 +221,7 @@ def tracked(c, t, d, logos):
             small, color = "due to leave", AMBER
     else:
         big, small, color = (d.get("day") or "Soon").capitalize(), "", WHITE
-    c.picture(img, 1, 27, 29, 26)
+    c.picture(img, 1, 23, 29, 26)
     c.text(x, BIG_Y, big, _big(big, W - x - 2, BIG, MEDIUM), color)
     if small:
         c.text(x, SUB_Y, small, SMALL_LIGHT, SOFT, room=room)
@@ -247,13 +252,11 @@ def tracked(c, t, d, logos):
     c.moving = len(pages) > 1
     page, x = pages[int(t / 3.5) % len(pages)], 2
     if air and page == air:        # as for a plane overhead: light letters, height bottom right, speed bottom left
-        if d.get("speed"):
-            c.text(2, 62, f"{d['speed']} mph", SMALL_LIGHT, SOFT)
-        if d.get("alt"):
-            c.text(W - 1, 62, f"{d['alt']:,} ft", SMALL_LIGHT, SOFT, "r")
+        end = 2 + c.text(2, 61, f"{d['speed']} mph", SMALL_LIGHT, SOFT) if d.get("speed") else 2
+        _height(c, 61, d, end)
         return
     for text, color in page:
-        x += c.text(x, 62, text, SMALL, color, room=W - 4) + 8
+        x += c.text(x, 61, text, SMALL, color, room=W - 4) + 8
 
 
 def pickup(c, t, d, logos):
