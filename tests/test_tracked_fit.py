@@ -18,7 +18,7 @@ class Logo:
 
 class Fit(unittest.TestCase):
     def test_logo_shows_the_same_words(self):
-        for kw in (dict(departs=BASE - 120, taxi=True), dict(part=.4, lands=BASE + 5400, late=25, to_gate="B16", belt="3"), dict(status="landed", lands=BASE - 600, to_gate="B6"),
+        for kw in (dict(departs=BASE - 120, taxi=True), dict(part=.4, lands=BASE + 5400, near="Winston-Salem, NC"), dict(part=.4, lands=BASE + 5400, late=25, to_gate="B16", belt="3"), dict(status="landed", lands=BASE - 600, to_gate="B6"),
                    dict(departs=BASE + 2400, late=25, gate="H11"), dict(departs=BASE + 3 * 86400, live=False), dict(departs=BASE - 120)):
             with self.subTest(kw):
                 said = []

@@ -146,12 +146,16 @@ class Screen(unittest.TestCase):
 
     def test_before_it_leaves(self):
         w = self.words(departs=BASE + 2400, late=25, live=True, gate="H11")
-        self.assertIn(scenes.clock(BASE + 2400), w); self.assertIn("leaves in 40 min", w); self.assertIn("25 min late", w); self.assertIn("gate H11", w); self.assertNotIn("on time", w)
+        self.assertIn(scenes.clock(BASE + 2400), w); self.assertIn("leaves in 40 min", w); self.assertIn("25 min late", w); self.assertNotIn("gate H11", w); self.assertNotIn("on time", w)
         self.assertIn("on time", self.words(departs=BASE + 2400, late=3, live=True))
 
     def test_left_the_gate_and_overdue(self):
         self.assertIn("Departing", self.words(departs=BASE - 120, taxi=True, live=True))
         w = self.words(departs=BASE - 120, live=True); self.assertIn("due to leave", w); self.assertNotIn("Departing", w)
+
+    def test_in_the_air(self):
+        w = self.words(part=.4, lands=BASE + 5400, live=True, alt=38000, speed=521, near="Cleveland, OH")
+        self.assertIn("over Cleveland, OH", w); self.assertIn("lands in " + scenes.span(5400), w); self.assertNotIn("38,000 ft", w)
 
     def test_on_time_is_said_in_the_air_and_after_landing_too(self):
         self.assertIn("on time", self.words(part=.4, lands=BASE + 3600, live=True, late=2))
@@ -165,4 +169,4 @@ class Screen(unittest.TestCase):
 
     def test_landed_says_when(self):
         w = self.words(status="landed", lands=BASE - 600, live=True, to_gate="B6")
-        self.assertIn("Landed", w); self.assertIn("at " + scenes.clock(BASE - 600), w); self.assertIn("gate B6", w)
+        self.assertIn("Landed", w); self.assertIn("at " + scenes.clock(BASE - 600), w); self.assertNotIn("gate B6", w)

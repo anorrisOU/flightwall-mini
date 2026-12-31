@@ -75,6 +75,7 @@ form input[type=date]::-webkit-date-and-time-value{text-align:left}
 .legs label.leg{display:flex;align-items:center;gap:12px;min-height:48px;background:var(--field);border-radius:10px;padding:10px 14px;color:var(--ink);font-size:16px}
 .legs label.leg input{accent-color:var(--amber);flex:none;width:20px;height:20px;margin:0}.legs label.leg span{margin-left:auto;font-size:14px;color:var(--soft);text-align:right}
 .legs .note{margin:2px 0 0}
+#legList{display:grid;gap:10px}
 #hours{padding:0 0 16px;margin:0;border-bottom:1px solid var(--line)}
 .err{color:var(--red);font-size:14px;margin:0}
 .err:empty{display:none}
@@ -324,8 +325,8 @@ const f=$("add"), today=new Date(); f.date.value=new Date(today-today.getTimezon
 const WORDS={air:"in the air",landed:"landed",soon:"coming up",cancelled:"cancelled"}, hm=s=>s?new Date(s*1e3).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
 let legs=[];
 function showLegs(list,pick,timetable){
-  legs=list||[]; $("legPick").hidden=legs.length<2; if(legs.length<2){$("legList").replaceChildren();return}
-  $("legList").replaceChildren(...legs.map((l,i)=>el("label",{className:"leg"},el("input",{type:"radio",name:"leg",value:i,checked:i===pick,required:true}),`${l.from} to ${l.to}`,
+  legs=list||[]; $("legPick").hidden=!legs.length; $("legPick").querySelector("legend").textContent=legs.length>1?"Which leg?":"Flight found"; if(!legs.length){$("legList").replaceChildren();return}
+  $("legList").replaceChildren(...legs.map((l,i)=>el("label",{className:"leg"},el("input",{type:"radio",name:"leg",value:i,checked:legs.length<2||i===pick,required:true}),`${l.from} to ${l.to}`,
     el("span",{textContent:[l.departs&&`leaves ${hm(l.departs)}`,WORDS[l.state]].filter(Boolean).join(", ")}))),
     ...(timetable?[]:[el("p",{className:"note",textContent:"These come from route lists, not that day's schedule, and can be out of date. A FlightAware key (Connections) gives the real schedule."})]))}
 async function findLegs(){
@@ -336,7 +337,7 @@ async function findLegs(){
 f.flight.onchange=f.date.onchange=findLegs;
 f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");$("flightErr").textContent="";b.disabled=true;
   try{
-    const i=f.querySelector("input[name=leg]:checked")?.value, leg=i==null?undefined:{from:legs[i].from,to:legs[i].to};
+    const i=f.querySelector("input[name=leg]:checked")?.value, leg=i==null||legs.length<2?undefined:{from:legs[i].from,to:legs[i].to};
     update(await send("POST","/api/flights",{who:f.who.value,flight:f.flight.value,date:f.date.value,leg}));toast(`Following ${f.flight.value.toUpperCase()}`);f.who.value=f.flight.value="";showLegs([])
   }catch(x){$("flightErr").textContent=x.message; if(/legs that day/.test(x.message))findLegs()}b.disabled=false};
 

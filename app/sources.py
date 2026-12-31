@@ -15,6 +15,7 @@ from .airport import Airport
 from .cards import cards
 from .geo import bearing, flown, miles, on_the_way
 from .logos import AIRLINES
+from .over import over
 from .stories import Stories
 from .times import is_off, parse
 
@@ -114,6 +115,7 @@ class Sources:
         self.library = []
         self.radar_line, self.radar_last = asyncio.Lock(), 0
         self.legs_cache = {}        # (flight number, day) -> (when asked, legs)
+        self.over_cache = {}        # flight number -> (when asked, what it was over)
         self.live_cache = {}        # id of a followed flight -> what FlightAware said last, and when
         self.stories = Stories(self)
         self.airport = Airport(self)
@@ -469,6 +471,21 @@ class Sources:
         self.live_cache[f["id"]] = {"at": now, "data": data, "final": bool(data and data.get("status")), "every": 900 if soon or not data else 3600}
         return data
 
+    async def whats_under(self, number, lat, lon, now):
+        """What the plane is over, asked at most every 2 minutes a flight. None without a GeoNames name, or when it does not answer."""
+        user, hit = self.cfg.get("geonames"), self.over_cache.get(number)
+        if not user or hit and now - hit[0] < 120:
+            return hit[1] if hit else None
+        try:
+            found = await over(self.get, user, lat, lon)
+            self.state.health["geonames"] = {"ok": True, "at": now, "note": found or "nothing there"}
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as e:
+            found = None
+            why = str(e) if type(e) is ValueError else type(e).__name__      # never the address: it holds the username
+            self.state.health["geonames"] = {"ok": False, "at": now, "note": why}
+        self.over_cache[number] = (now, found)
+        return found
+
     async def locate(self, item, now, maybe=None):
         """Find the plane itself, so this works without any airline data. `maybe`: the legs it could be flying, when none was chosen."""
         where = f"registration/{item['reg']}" if item.get("reg") else f"callsign/{item['callsign']}" if item.get("callsign") else None
@@ -485,7 +502,8 @@ class Sources:
             elif not on_the_way(item["from"], item["to"], a["lat"], a["lon"]):
                 continue
             left, speed = miles(a["lat"], a["lon"], item["to"]["lat"], item["to"]["lon"]), (a.get("gs") or 0) * 1.15078
-            item.update(part=flown(item["from"], item["to"], a["lat"], a["lon"]), alt=round((a.get("alt_baro") or 0) / 100) * 100, speed=round(speed), reg=a.get("r"), type_name=planes.name(a.get("t")))
+            item.update(part=flown(item["from"], item["to"], a["lat"], a["lon"]), alt=round((a.get("alt_baro") or 0) / 100) * 100, speed=round(speed), climb=a.get("baro_rate") or a.get("geom_rate") or 0, reg=a.get("r"), type_name=planes.name(a.get("t")))
+            item["near"] = await self.whats_under(item["number"], a["lat"], a["lon"], now)
             if speed > 80 and not item.get("live"):        # FlightAware's own estimate is better than this one
                 item["lands"] = now + (left * 1.04 / max(speed, 250) * 3600) + 420
             return

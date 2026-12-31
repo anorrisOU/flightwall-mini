@@ -310,7 +310,7 @@ class Airport:
         if scheduled:
             url, params = f"{API}/schedules/{iso(lo)}/{iso(hi)}", {"airline": number[1], "flight_number": int(number[2])}
         else:
-            url, params = f"{API}/flights/{ident}", {"start": iso(lo), "end": iso(hi)}
+            url, params = f"{API}/flights/{ident}", {"start": iso(lo), "end": iso(hi), "ident_type": "designator"}
         async with self.src.http.get(url, params=params, headers={"x-apikey": self.key}) as r:
             if r.status in (401, 403):
                 return None
