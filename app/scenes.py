@@ -22,7 +22,7 @@ def compass_word(deg):
     return COMPASS[int((deg + 22.5) % 360 // 45)]
 
 
-BIG_Y, SUB_Y = 37, 49      # baselines of the big word and the small line under it on the tracked screen; far enough apart that the tail of a g or p stays clear of the small letters
+BIG_Y, SUB_Y = 38, 50      # baselines of the big word and the small line under it on the tracked screen; far enough apart that the tail of a g or p stays clear of the small letters
 
 
 def _hm(at):

@@ -326,7 +326,7 @@ const WORDS={air:"in the air",landed:"landed",soon:"coming up",cancelled:"cancel
 let legs=[];
 function showLegs(list,pick,timetable){
   legs=list||[]; $("legPick").hidden=!legs.length; $("legPick").querySelector("legend").textContent=legs.length>1?"Which leg?":"Flight found"; if(!legs.length){$("legList").replaceChildren();return}
-  $("legList").replaceChildren(...legs.map((l,i)=>el("label",{className:"leg"},el("input",{type:"radio",name:"leg",value:i,checked:i===pick,required:true}),`${l.from} to ${l.to}`,
+  $("legList").replaceChildren(...legs.map((l,i)=>el("label",{className:"leg"},el("input",{type:"radio",name:"leg",value:i,checked:legs.length<2||i===pick,required:true}),`${l.from} to ${l.to}`,
     el("span",{textContent:[l.departs&&`leaves ${hm(l.departs)}`,WORDS[l.state]].filter(Boolean).join(", ")}))),
     ...(timetable?[]:[el("p",{className:"note",textContent:"These come from route lists, not that day's schedule, and can be out of date. A FlightAware key (Connections) gives the real schedule."})]))}
 async function findLegs(){
