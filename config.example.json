@@ -8,7 +8,6 @@
   "url": "http://192.168.1.30:8123",
   "token": "a long-lived access token from Home Assistant",
   "bell": "binary_sensor.front_door_ding",
-  "tv": "media_player.living_room",
   "weather": "weather.home"
  }
 }

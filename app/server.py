@@ -27,7 +27,7 @@ DATA = os.environ.get("WALL_DATA", "/data")
 FPS = 12
 DEFAULTS = {
     "show": {k: True for k in TURNS + NEWS}, "order": TURNS, "stay": 15,      # seconds each screen stays
-    "radius": 8, "names": {}, "dim_for_tv": True, "dim_to": 15, "brightness": 70, "drive": 15, "curb": 15, "airport": "",
+    "radius": 8, "names": {}, "power": True, "brightness": 70, "drive": 15, "curb": 15, "airport": "",
     "snow": True,                                                             # between the screens, from December to February
     "lights": True,                                                           # behind Santa's sleigh, or sparkles
     "off": False, "off_from": "23:00", "off_to": "07:00",                     # every day the wall is dark between these
@@ -343,13 +343,12 @@ class Wall:
                 self.watchers.discard(ws)
 
     def off(self):
-        return is_off(self.settings)
+        return not self.settings["power"] or is_off(self.settings)
 
     def light(self):
         if self.off():
             return 0
-        dim = self.settings["dim_for_tv"] and self.state.tv
-        return self.settings["dim_to"] if dim else self.settings["brightness"]
+        return self.settings["brightness"]
 
     def flighty(self):
         """What came from the Mac: when, whether the app is open there, and the flights. The file is written again every quarter of an hour."""
@@ -370,7 +369,7 @@ class Wall:
 
     def status(self):
         s = self.now or Screen("blank")
-        return {"scene": s.key, "kind": s.kind, "held": self.held and self.held.key, "round": self.round(), "light": self.light(), "off": self.off(), "tv": self.state.tv, "health": self.state.health, "settings": self.settings,
+        return {"scene": s.key, "kind": s.kind, "held": self.held and self.held.key, "round": self.round(), "light": self.light(), "off": self.off(), "health": self.state.health, "settings": self.settings,
                 "flights": self.load(os.path.join(DATA, "flights.json"), []), "flighty": self.flighty(), "stories": self.src.stories.asks, "aeroapi": self.src.airport.asks, "used": self.src.airport.used(),
                 "santa": self.where_santa(), "airport": {k: self.src.airport.here[k] for k in ("code", "name", "city")},
                 "walls": [{k: l[k] for k in ("version", "signal", "since", "free", "low")} for l in self.links.values()],
@@ -561,17 +560,19 @@ async def settings(request):
     for k, v in (b.get("show") or {}).items():
         if k in DEFAULTS["show"]:
             s["show"][k] = bool(v)
-    for k, low, high in (("radius", 2, 40), ("dim_to", 0, 100), ("brightness", 5, 100), ("stay", 5, 60), ("drive", 0, 180), ("curb", 0, 90)):
+    for k, low, high in (("radius", 2, 40), ("brightness", 5, 100), ("stay", 5, 60), ("drive", 0, 180), ("curb", 0, 90)):
         if k in b:
             s[k] = max(low, min(high, int(b[k])))
     if "order" in b:
         s["order"] = order(b["order"])
+    if "power" in b:
+        s["power"] = bool(b["power"])
     if "off" in b:
         s["off"] = bool(b["off"])
     for k in ("off_from", "off_to"):
         if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(b.get(k))):
             s[k] = b[k]
-    for k in ("dim_for_tv", "snow", "lights"):
+    for k in ("snow", "lights"):
         if k in b:
             s[k] = bool(b[k])
     if "airport" in b:

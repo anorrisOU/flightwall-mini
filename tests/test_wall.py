@@ -321,7 +321,7 @@ class InTurn(unittest.TestCase):
 
     def test_the_wall_is_off_at_set_hours(self):
         with tempfile.TemporaryDirectory() as d:
-            w, go = self.wall(d, brightness=40, dim_for_tv=False); self.assertFalse(w.off())          # nobody asked for it
+            w, go = self.wall(d, brightness=40); self.assertFalse(w.off())          # nobody asked for it
             def at(text, a, b):
                 w.settings.update(off=True, off_from=a, off_to=b); w.clock = time.mktime(time.strptime("2026-12-23 " + text, "%Y-%m-%d %H:%M")); return w.off()
             self.assertEqual([at(t, "23:00", "07:00") for t in ("22:59", "23:00", "03:00", "06:59", "07:00", "12:00")], [False, True, True, True, False, False])
@@ -329,6 +329,7 @@ class InTurn(unittest.TestCase):
             self.assertFalse(at("09:00", "09:00", "09:00"))
             self.assertTrue(at("10:00", "09:00", "17:30")); self.assertEqual((w.light(), w.status()["off"]), (0, True))
             w.settings["off"] = False; self.assertEqual((w.light(), w.status()["off"]), (40, False))
+            w.settings["power"] = False; self.assertEqual((w.light(), w.status()["off"]), (0, True))
 
     def test_santa_goes_around_the_world_and_comes_here_too(self):
         from app import santa
