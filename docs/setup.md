@@ -66,8 +66,9 @@ Web Interface.
 | Name | What it does |
 | --- | --- |
 | `bell` | a `binary_sensor` that turns on when somebody rings |
-| `tv` | a `media_player`: the wall can dim while it plays |
 | `weather` | a `weather` entity, for the clock screen |
+
+**Control from Home Assistant:** `POST /api/settings` with the header `X-Wall: 1` takes `power` (true or false) and `brightness` (5 to 100). `GET /api/status` returns both under `settings`.
 
 **The airport's timetable:** without a key the airport board knows what the free radar sees: landing, landed, taxiing, departed. Cities, gates,
 delays and what leaves next come from [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/).

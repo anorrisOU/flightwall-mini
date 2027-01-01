@@ -38,7 +38,6 @@ class State:
         self.forecast_at = 0
         self.colors = {}        # a team's school colour by its number at ESPN, "rrggbb" (or "" when it has none): kept in colors.json, because it never changes
         self.sports = {}        # the games of each followed team, as ESPN last said (a team's id from sports.FOLLOW -> {"games": [...], "at": when})
-        self.tv = False         # the living room TV is playing
         self.health = {}        # source -> {ok, at, note}
         self.alerts = []        # news: (scene, data, seconds, at), newest last
         self.titles = {}        # ("tv", tvdb id) / ("movie", tmdb id) / ("name", title) -> logo key
@@ -635,13 +634,12 @@ class Sources:
         return await self.get(f"{h['url']}/api/states/{entity}", headers={"Authorization": "Bearer " + h["token"]})
 
     async def house(self):
-        bell, screen = self.cfg["ha"].get("bell"), self.cfg["ha"].get("tv")
+        bell = self.cfg["ha"].get("bell")
         ringing = bool(bell) and (await self.ha(bell))["state"] == "on"
         if ringing and self.rang is False and self.settings["show"]["doorbell"]:
             self.state.alert("doorbell", {}, 12)
         self.rang = ringing
-        self.state.tv = bool(screen) and (await self.ha(screen))["state"] == "playing"
-        return "TV is playing" if self.state.tv else "TV is quiet"
+        return "Doorbell is ringing" if ringing else "Doorbell is quiet"
 
     async def sky_report(self):
         if not self.cfg["ha"].get("weather"):
