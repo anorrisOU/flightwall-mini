@@ -200,6 +200,17 @@ class Wall:
         elif s.kind == "news":
             self.state.alerts.append((s.key, s.data, rest.seconds, now))
 
+    async def nudge(self):
+        """Tell Home Assistant that the light changed, so it reads the status now and not at its next poll."""
+        ha = self.cfg.get("ha") or {}
+        if not (ha.get("url") and ha.get("webhook")):
+            return
+        try:
+            async with self.src.http.post(f"{ha['url']}/api/webhook/{ha['webhook']}") as r:
+                r.raise_for_status()
+        except Exception as e:
+            print("Home Assistant webhook failed:", type(e).__name__, flush=True)
+
     def settled(self):
         """The settings changed: what is on may have been switched off, or stay shorter now."""
         s = self.now
@@ -565,6 +576,7 @@ async def settings(request):
             s[k] = max(low, min(high, int(b[k])))
     if "order" in b:
         s["order"] = order(b["order"])
+    before = s["power"], s["brightness"]
     if "power" in b:
         s["power"] = bool(b["power"])
     if "off" in b:
@@ -585,6 +597,8 @@ async def settings(request):
         s["names"] = {str(k)[:60]: str(v).strip()[:24] for k, v in list(b["names"].items())[:40] if str(v).strip()}
     wall.save(wall.path, s)
     wall.settled()
+    if (s["power"], s["brightness"]) != before:
+        wall.nudging = asyncio.create_task(wall.nudge())    # held, so the task isn't collected half way
     if "airport" in b:
         await wall.src.again("radar", "timetable")
     await wall.tell()
