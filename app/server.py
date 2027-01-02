@@ -568,6 +568,7 @@ async def show(request):
 @routes.post("/api/settings")
 async def settings(request):
     b, s = await request.json(), wall.settings
+    before = s["power"], s["brightness"]
     for k, v in (b.get("show") or {}).items():
         if k in DEFAULTS["show"]:
             s["show"][k] = bool(v)
@@ -576,7 +577,6 @@ async def settings(request):
             s[k] = max(low, min(high, int(b[k])))
     if "order" in b:
         s["order"] = order(b["order"])
-    before = s["power"], s["brightness"]
     if "power" in b:
         s["power"] = bool(b["power"])
     if "off" in b:
