@@ -162,7 +162,7 @@ class Sources:
     async def keep_doing(self, name, job, every):
         failed = 0
         while True:
-            if is_off(self.settings):
+            if not self.settings.get("power", True) or is_off(self.settings):
                 self.rest()
                 failed = 0
                 await asyncio.sleep(2)
