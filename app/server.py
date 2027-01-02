@@ -200,6 +200,17 @@ class Wall:
         elif s.kind == "news":
             self.state.alerts.append((s.key, s.data, rest.seconds, now))
 
+    async def nudge(self):
+        """Tell Home Assistant that the light changed, so it reads the status now and not at its next poll."""
+        ha = self.cfg.get("ha") or {}
+        if not (ha.get("url") and ha.get("webhook")):
+            return
+        try:
+            async with self.src.http.post(f"{ha['url']}/api/webhook/{ha['webhook']}") as r:
+                r.raise_for_status()
+        except Exception as e:
+            print("Home Assistant webhook failed:", type(e).__name__, flush=True)
+
     def settled(self):
         """The settings changed: what is on may have been switched off, or stay shorter now."""
         s = self.now
@@ -388,6 +399,28 @@ class Wall:
 
 STARTS = {"0": "unknown", "1": "power on", "3": "restart", "4": "crash", "5": "stuck", "6": "stuck", "7": "stuck", "9": "POWER TOO LOW"}
 wall = None
+FADE = 1.0    # seconds a real wall takes to get from one brightness to another
+
+
+class Fade:
+    """The brightness a real wall has been told, on its way to the one it should have."""
+    def __init__(self):
+        self.level = self.start = self.goal = None
+        self.since = 0
+
+    def to(self, goal, t):
+        if self.level is None:               # a wall that has just connected goes straight there
+            self.level = self.start = self.goal = goal
+        elif goal != self.goal:
+            self.start, self.goal, self.since = self.level, goal, t
+        if self.level != self.goal:
+            self.level = round(self.start + (self.goal - self.start) * min(1, (t - self.since) / FADE))
+        return self.level
+
+    def busy(self):
+        return self.level != self.goal
+
+
 routes = web.RouteTableDef()
 
 
@@ -458,12 +491,14 @@ async def wall_link(request):
         old["wake"].set()
     await wall.tell()
     has, light, offered, told = None, None, None, 0
+    fade = Fade()
     try:
         while wall.links.get(name) is link:
             link["wake"].clear()
             out = b""
-            if wall.light() != light:
-                light = wall.light()
+            level = fade.to(wall.light(), time.monotonic())
+            if level != light:
+                light = level
                 out += feed.light(light)
             if time.time() - told >= 5:
                 told = time.time()
@@ -472,13 +507,14 @@ async def wall_link(request):
                 if new and new["version"] not in (link["version"], offered):
                     offered = new["version"]
                     out += feed.offer(new["version"], new["sha256"], new["size"])
-            now = DARK if wall.off() else wall.frame       # the page goes on showing what would be up
+            # the page goes on showing what would be up. A wall on its way down keeps the picture it has
+            now = wall.frame if not wall.off() else has if light and has is not None else DARK
             out += feed.picture(has, now)
             has = now
             if out:
                 await r.write(out)
             try:
-                await asyncio.wait_for(link["wake"].wait(), 5)
+                await asyncio.wait_for(link["wake"].wait(), 0.04 if fade.busy() else 5)
             except asyncio.TimeoutError:
                 pass
     except (ConnectionError, RuntimeError):
@@ -557,6 +593,7 @@ async def show(request):
 @routes.post("/api/settings")
 async def settings(request):
     b, s = await request.json(), wall.settings
+    before = s["power"], s["brightness"]
     for k, v in (b.get("show") or {}).items():
         if k in DEFAULTS["show"]:
             s["show"][k] = bool(v)
@@ -585,6 +622,8 @@ async def settings(request):
         s["names"] = {str(k)[:60]: str(v).strip()[:24] for k, v in list(b["names"].items())[:40] if str(v).strip()}
     wall.save(wall.path, s)
     wall.settled()
+    if (s["power"], s["brightness"]) != before:
+        wall.nudging = asyncio.create_task(wall.nudge())    # held, so the task isn't collected half way
     if "airport" in b:
         await wall.src.again("radar", "timetable")
     await wall.tell()

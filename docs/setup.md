@@ -67,6 +67,7 @@ Web Interface.
 | --- | --- |
 | `bell` | a `binary_sensor` that turns on when somebody rings |
 | `weather` | a `weather` entity, for the clock screen |
+| `webhook` | a webhook ID: called when `power` or `brightness` changes (needs no token) |
 
 **Control from Home Assistant:** `POST /api/settings` with the header `X-Wall: 1` takes `power` (true or false) and `brightness` (5 to 100). `GET /api/status` returns both under `settings`.
 
